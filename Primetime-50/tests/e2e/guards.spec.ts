@@ -101,3 +101,27 @@ test("mobile builder creates a mixed draft, swaps, downloads and clears stale ch
  await button("Build my week").click();
  await expect(first).toBeVisible();
 });
+
+test("mobile personal session records actuals, auto-rest, undo and recovery export",async({page})=>{
+ await page.setViewportSize({width:375,height:812});
+ await page.goto("/session");
+ const click=(name:string)=>page.getByRole("button",{name,exact:true}).click();
+ await page.getByRole("combobox",{name:"Exercise"}).selectOption({label:"Barbell Curl"});
+ await page.getByLabel(/Automatic rest/).fill("60");
+ await click("Start session");
+ async function record(){
+   for(const [label,n] of [["Reps","8"],["Load (kg)","12.5"],["RPE","7"]])await page.getByLabel(label,{exact:true}).last().fill(n);
+   await click("Log set");
+ }
+ await record();
+ await expect(page.getByRole("timer")).toHaveText(/00:5[0-9]/);
+ await click("Pause");await click("Undo last set");await record();
+ await click("Finish session");
+ await expect(page.getByText("Barbell Curl · Set 1")).toBeVisible();
+ await click("Fresh");
+ const download=page.waitForEvent("download");await click("Download session notes");
+ const content=await (await import("node:fs/promises")).readFile(await (await download).path(),"utf8");
+ expect(content).toContain("8 reps · 12.5 kg · RPE 7");
+ expect(content).toContain("Recovery check-in: Fresh");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});

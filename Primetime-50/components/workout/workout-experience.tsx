@@ -1,4 +1,5 @@
 "use client";
+import { Recovery } from "@/components/recovery";
 import { TrainingClock } from "@/components/training-clock";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -16,6 +17,8 @@ export function WorkoutView({ state, controller, compact = false }: { state: Wor
   const selected = chosen || (!state.hintUnavailable && state.availability?.workouts.some(w => w.catalogue_version_id === state.selectionHint) ? state.selectionHint! : "");
   useEffect(() => { if (state.error) feedback.current?.focus(); }, [state.error]);
   const r = state.record;
+  const [rest, setRest] = useState<{record:string;exercise:string;revision:number}|null>(null);
+  const confirmed = r?.exercise_set_logs.filter(s => s.reps!==null && s.weight!==null && s.rpe!==null).length ?? 0;
   const dirty = isDirty(r, state.drafts);
   const locked = state.busy || state.signedOut;
   const available = state.availability;
@@ -52,16 +55,25 @@ export function WorkoutView({ state, controller, compact = false }: { state: Wor
       <Card className="min-w-0"><CardContent><Prescription snapshot={r.prescription_snapshot} historical /></CardContent></Card>
       <Card className="min-w-0"><CardHeader><h2 className="text-2xl font-bold">{r.completed ? "Completed record" : "Record your sets"}</h2><p>Load is always kg. Blank fields stay blank. Enter 0 only when that is the observed value. RPE is from 1 to 10.</p><p className="text-sm [overflow-wrap:anywhere]">Record {r.id} · Revision {r.revision} · Timezone {r.record_timezone}</p>{r.completed_at && <p>Completed at {r.completed_at}</p>}</CardHeader>
         <CardContent className="min-w-0 space-y-4">
+          <p role="status">{confirmed} of {r.exercise_set_logs.length} sets with all values saved</p>
+          {r.completed && <Recovery key={r.id} summary={[r.prescription_snapshot.prescription.title,...r.exercise_set_logs.map(s=>s.exercise_name+" #"+s.set_number+" · "+s.reps+" reps · "+s.weight+" kg · RPE "+s.rpe)].join("\n")}/>}
           <form className="min-w-0 space-y-4" aria-busy={state.busy} noValidate onSubmit={e => { e.preventDefault(); void controller.save(); }}>
             {r.prescription_snapshot.prescription.exercises.map(ex => <fieldset key={ex.exercise_key} disabled={locked || r.completed} className="min-w-0 space-y-3 rounded-[8px] border bg-background p-3">
               <legend className="max-w-full px-1 text-lg font-semibold">{ex.exercise_name}</legend>
-              {!r.completed && <TrainingClock key={r.id + ex.exercise_key} restSeconds={ex.rest_seconds} />}
+              <p>{ex.sets} sets · {ex.reps!==null?ex.reps+" reps":ex.duration_seconds+" seconds"} · {ex.load_guidance}</p>
+              {!r.completed && <TrainingClock key={r.id + ex.exercise_key + (rest?.record===r.id?rest.revision:0)} autoStart={rest?.record===r.id && rest.exercise===ex.exercise_key} restSeconds={ex.rest_seconds} />}
               {ex.duration_seconds !== null && <p className="text-sm">The prescription uses seconds. This logger records factual reps, kg and RPE; it does not record duration or convert seconds to reps.</p>}
               {r.exercise_set_logs.filter(s => s.exercise_key === ex.exercise_key).sort((a,b) => a.set_number - b.set_number).map(set => {
                 const draft = state.drafts.find(s => s.id === set.id)!;
                 return <fieldset key={set.id} className="min-w-0 border-t pt-3"><legend className="px-1 font-semibold">Set {set.set_number}</legend><div className="grid min-w-0 gap-3 sm:grid-cols-3">
                   {([['reps','Reps','numeric'],['weight','Load (kg)','decimal'],['rpe','RPE','decimal']] as const).map(([field,label,inputMode]) => <div key={field} className="min-w-0"><label htmlFor={`${set.id}-${field}`} className="mb-1 block text-sm font-semibold">{label}</label><Input id={`${set.id}-${field}`} name={`${set.id}-${field}`} type="text" inputMode={inputMode} autoComplete="off" value={draft[field]} onChange={e => controller.edit(set.id, field, e.target.value)} aria-describedby="workout-recording-bounds" /></div>)}
-                </div></fieldset>;
+                </div>
+                {!r.completed && ex.rest_seconds>0 && <Button type="button" variant="outline" disabled={locked || state.needsReconcile || !dirty || !draft.reps.trim() || !draft.weight.trim() || !draft.rpe.trim() || (set.reps!==null && set.weight!==null && set.rpe!==null)} onClick={async()=>{
+                  await controller.save();
+                  const saved=controller.state.record;
+                  if(saved?.id===r.id && !saved.completed && !controller.state.error && !controller.state.needsReconcile && saved.exercise_set_logs.some(row=>row.id===set.id && row.reps!==null && row.weight!==null && row.rpe!==null)) setRest({record:r.id,exercise:ex.exercise_key,revision:saved.revision});
+                }}>Save entries and start rest</Button>}
+                </fieldset>;
               })}
             </fieldset>)}
             <p id="workout-recording-bounds" className="text-sm">Recording limits: whole reps 0–100, load 0–10000 kg, RPE 1–10. Decimals are supported for load and RPE. These limits are not training guidance.</p>

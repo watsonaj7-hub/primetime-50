@@ -15,11 +15,11 @@ export function phaseAt(seconds: number, work: number, rest: number, rounds: num
   };
 }
 
-export function TrainingClock({ restSeconds }: { restSeconds?: number }) {
+export function TrainingClock({ restSeconds, autoStart = false }: { restSeconds?: number; autoStart?: boolean }) {
   const single = restSeconds !== undefined;
   const [values, setValues] = useState(["", "", ""]);
   const [elapsed, setElapsed] = useState(0);
-  const [start, setStart] = useState<number | null>(null);
+  const [start, setStart] = useState<number | null>(() => autoStart ? Date.now() : null);
   const [paused, setPaused] = useState(false);
   const [work, rest, rounds] = single ? [0, restSeconds, 1] : values.map(Number);
   const valid = single ? rest > 0 : values.every((v,i) => /^\d+$/.test(v) && +v > 0 && +v <= (i === 2 ? 99 : 3600));

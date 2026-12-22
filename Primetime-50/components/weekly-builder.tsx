@@ -365,6 +365,7 @@ export function WeeklyBuilder({
               <TrainingClock />
             </details>
           )}
+          <Button asChild><Link href="/session">Log my own session</Link></Button>
           <Button asChild variant="outline">
             <Link href="/workout">View reviewed workouts</Link>
           </Button>

@@ -16,6 +16,7 @@ export default function LibraryPage() {
       <h2 className="font-bold">Exercise guidance is withheld pending review</h2>
       <p>Browse only until Austin completes the review.</p>
     </aside>
+    <Link className="mb-4 inline-block font-semibold text-primary underline" href="/session">Log my own session</Link>
     <MovementBrowser />
   </AppShell>;
 }
