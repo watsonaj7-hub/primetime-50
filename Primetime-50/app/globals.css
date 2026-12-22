@@ -73,7 +73,7 @@ input,select,textarea {border-color:hsl(var(--input))}
 .panel h2 svg,.shortcuts a svg:first-child {color:hsl(var(--accent))}
 .training-hero {min-height:342px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:20px;color:white;padding:clamp(24px,3vw,44px);background:
  linear-gradient(90deg,#0d110df5,transparent 75%),
- url(/weights.svg) right -40px center/auto 100% no-repeat,
+ url(/weights.svg) right -80px center/auto 117% no-repeat,
  repeating-linear-gradient(124deg,transparent 0 32px,#aaff3917 33px,transparent 34px 58px),
  radial-gradient(circle at 88% 25%,#6a982e,#223315 42%,#0c100e 80%)}
 .training-hero h2 {font-size:clamp(42px,4.9vw,74px);line-height:.99;letter-spacing:-.052em;font-weight:850}
@@ -102,17 +102,17 @@ input,select,textarea {border-color:hsl(var(--input))}
 .answer-row button {background:hsl(var(--muted));border-radius:10px;font-size:.87rem;font-weight:600;min-height:44px;flex:1}
 .answer-row [aria-pressed=true] {color:hsl(var(--primary-foreground));background:hsl(var(--primary))}
 @media(max-width:1100px){
- .training-hero {background-size:auto,auto 80%,auto,auto;background-position:center,right -75px center,center,center}
+ .training-hero {background-size:auto,auto 96%,auto,auto;background-position:center,right -105px center,center,center}
  .shortcuts a {padding:13px;font-size:.9rem;gap:8px}
 }
 @media(max-width:880px){
  .dash-grid {grid-template-columns:minmax(0,1fr);gap:14px}
- .training-hero {min-height:300px;background-position:center,right -35px center,center,center;background-size:auto,auto 100%,auto,auto}
+ .training-hero {min-height:300px;background-position:center,right -65px center,center,center;background-size:auto,auto 115%,auto,auto}
  .shortcuts {order:4}
  .welcome {margin-bottom:18px}
 }
 @media(max-width:570px){
- .training-hero {gap:14px;min-height:270px;background-position:center,right -55px top 6px,center,center;background-size:auto,auto 58%,auto,auto;padding:20px}
+ .training-hero {gap:14px;min-height:270px;background-position:center,right -77px top -13px,center,center;background-size:auto,auto 68%,auto,auto;padding:20px}
  .training-hero h2 {font-size:clamp(36px,9.5vw,48px)}
  .start {font-size:14px;padding:13px 16px}
  .panel {padding:18px}
@@ -124,7 +124,7 @@ input,select,textarea {border-color:hsl(var(--input))}
  .weekdays span,.weekdays b {width:29px;height:29px}
 }
 @media(max-width:370px){
- .training-hero {background-position:center,right -70px top 4px,center,center;background-size:auto,auto 52%,auto,auto}
+ .training-hero {background-position:center,right -77px top -10px,center,center;background-size:auto,auto 59%,auto,auto}
  .answer-row {align-items:stretch;flex-direction:column}
  .answer-row div {width:100%}
 }
