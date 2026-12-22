@@ -74,7 +74,7 @@ test("register, confirm, onboard, save, log out/in and edit a private profile", 
       if (activation === "keyboard") await page.getByRole("button", { name: "Back", exact: true }).click();
     }
     await page.getByRole("button", { name: "Save profile", exact: true }).press("Enter");
-    await expect(page.getByRole("status").filter({ hasText: "Your profile is saved" })).toBeVisible();
+    await expect(page).toHaveURL("/");
     expect(completionRequests).toHaveLength(1);
     const completed = (await (await page.request.get("/api/profile")).json()).profile;
     expect(Object.fromEntries(Object.entries(completed).filter(([key]) => !["updated_at", "onboarding_completed_at"].includes(key)))).toEqual({
@@ -114,16 +114,17 @@ test("register, confirm, onboard, save, log out/in and edit a private profile", 
     await page.getByRole("button", { name: "Save settings", exact: true }).click();
     await expect(page.getByRole("button", { name: "Saving…", exact: true })).toBeDisabled();
     await expect(page.getByLabel("Display name", { exact: true })).toBeDisabled();
+    await expect(page).toHaveURL("/settings");
     releaseFailure();
-    await expect(page.getByRole("alert")).toContainText("Test network failure");
+    await expect(page.locator("form").getByRole("alert")).toContainText("Test network failure");
     await expect(page.getByLabel("Display name", { exact: true })).toHaveValue("Updated member");
     expect(saveRequests).toBe(1);
     await expect(page.getByRole("button", { name: "Save settings", exact: true })).toBeEnabled();
     await page.unroute("**/api/profile");
     expect((await (await page.request.get("/api/profile")).json()).profile).toEqual(completed);
     await page.getByRole("button", { name: "Save settings", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("Your settings are saved");
-    await page.reload();
+    await expect(page).toHaveURL("/");
+    await page.goto("/settings");
     await expect(page.getByLabel("Display name", { exact: true })).toHaveValue("Updated member");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     // Actual provider-issued one-use email hash verifies the callback route; local admin only.

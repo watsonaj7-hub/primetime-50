@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,6 +14,7 @@ const title = (value: string) => value.replaceAll("_", " ").replace(/^./, v => v
 const steps = ["Personal details", "Goals and training", "Health and equipment", "Review"];
 
 export function ProfileForm({ profile, draft = null, onboarding = false }: { profile: SavedProfile | null; draft?: OnboardingDraft | null; onboarding?: boolean }) {
+  const router = useRouter();
   const [step, setStep] = useState(draft?.step ?? 0);
   const [pending, setPending] = useState(false);
   const [state, setState] = useState<MutationState>(initialState);
@@ -49,7 +51,7 @@ export function ProfileForm({ profile, draft = null, onboarding = false }: { pro
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || saved) return;
     const parsed = profileSchema.safeParse({ ...values, height_cm: values.height_cm ? Number(values.height_cm) : NaN, weight_kg: values.weight_kg ? Number(values.weight_kg) : NaN, waist_cm: values.waist_cm ? Number(values.waist_cm) : null, training_days_per_week: values.training_days_per_week ? Number(values.training_days_per_week) : NaN, preferred_session_minutes: values.preferred_session_minutes ? Number(values.preferred_session_minutes) : NaN, secondary_goal: values.secondary_goal || null, equipment, health_restrictions: healthRestrictions });
     if (!parsed.success) {
       setState({ status: "error", message: "Please check your entries. You can go back to edit any step.", fields: parsed.error.flatten().fieldErrors });
@@ -61,14 +63,17 @@ export function ProfileForm({ profile, draft = null, onboarding = false }: { pro
       const response = await fetch("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed.data) });
       const result = await response.json();
       if (!response.ok) setState({ status: "error", message: result.error || "Your changes were not saved. Please try again.", fields: result.fields });
-      else { setSaved(true); setState({ status: "success", message: onboarding ? "Your profile is saved. You can review or update it in Settings." : "Your settings are saved." }); }
+      else {
+        setSaved(true);
+        router.replace("/");
+      }
     } catch { setState({ status: "error", message: "Connection failed. Your entries are still here. Please try again." }); }
     finally { setPending(false); }
   }
   const show = (n: number) => !onboarding || step === n;
   return <form onSubmit={save} noValidate className="space-y-6" aria-busy={pending}>
     {onboarding && <div><p role="status" className="font-semibold">Step {step + 1} of {steps.length}: {steps[step]}</p><progress className="mt-2 w-full" max={steps.length} value={step + 1} aria-label="Onboarding progress" /></div>}
-    <fieldset disabled={pending} className="space-y-6">
+    <fieldset disabled={pending || saved} className="space-y-6">
       {show(0) && <div className="grid gap-4 md:grid-cols-2">
         {input("display_name", "Display name")}{input("date_of_birth", "Date of birth", "date")}
         {select("sex", "Sex (optional)", ["not_specified", "female", "male"])}{select("unit_system", "Preferred display units", ["metric", "imperial"])}
