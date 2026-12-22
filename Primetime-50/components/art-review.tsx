@@ -175,7 +175,7 @@ export function ArtReview() {
       <div className="flex flex-wrap gap-2">
         {item.frames.map(([title], i) => (
           <button
-            className="rounded-lg border px-4 py-3 capitalize aria-pressed:bg-primary aria-pressed:text-white"
+            className="rounded-lg border px-4 py-3 capitalize aria-pressed:bg-primary aria-pressed:text-primary-foreground"
             key={title}
             aria-pressed={frame === i}
             onClick={() => {

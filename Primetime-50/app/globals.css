@@ -3,43 +3,128 @@
 @tailwind utilities;
 
 :root {
-  --background: 42 30% 97%;
-  --foreground: 178 22% 14%;
+  color-scheme: dark;
+  --background: 135 5% 4%;
+  --foreground: 90 12% 97%;
+  --card: 135 5% 8%;
+  --card-foreground: var(--foreground);
+  --primary: 91 99% 60%;
+  --primary-foreground: 110 35% 5%;
+  --secondary: 92 23% 15%;
+  --secondary-foreground: 90 86% 80%;
+  --muted: 120 4% 13%;
+  --muted-foreground: 108 5% 71%;
+  --accent: var(--primary);
+  --accent-foreground: var(--primary-foreground);
+  --destructive: 2 100% 75%;
+  --destructive-foreground: 0 0% 6%;
+  --border: 130 4% 19%;
+  --input: 130 6% 34%;
+  --ring: var(--accent);
+}
+:root.light {
+  color-scheme: light;
+  --background: 105 14% 96%;
+  --foreground: 120 14% 7%;
   --card: 0 0% 100%;
-  --card-foreground: 178 22% 14%;
-  --primary: 169 55% 27%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 32 54% 88%;
-  --secondary-foreground: 178 22% 14%;
-  --muted: 44 24% 91%;
-  --muted-foreground: 178 10% 39%;
-  --accent: 204 47% 35%;
+  --secondary: 92 76% 90%;
+  --secondary-foreground: 112 64% 16%;
+  --muted: 110 10% 92%;
+  --muted-foreground: 120 5% 35%;
+  --accent: 108 76% 24%;
   --accent-foreground: 0 0% 100%;
-  --destructive: 2 70% 48%;
-  --destructive-foreground: 0 0% 100%;
-  --border: 42 18% 83%;
-  --input: 42 18% 83%;
-  --ring: 169 55% 27%;
+  --destructive: 2 80% 37%;
+  --border: 100 7% 83%;
+  --input: 110 5% 49%;
 }
-
-* {
-  border-color: hsl(var(--border));
+* {border-color:hsl(var(--border));accent-color:hsl(var(--accent))}
+body {min-height:100vh;background:hsl(var(--background));color:hsl(var(--foreground));font-size:17px}
+:focus-visible {outline: 3px solid hsl(var(--ring));outline-offset:3px}
+.light .text-primary {color:hsl(var(--accent))}
+input,select,textarea {border-color:hsl(var(--input))}
+.brand {display:flex;align-items:center;gap:.4rem;font-size:clamp(18px,3vw,24px);font-weight:850;letter-spacing:-.06em;white-space:nowrap}
+.brand b,.brand svg,.theme-switch:hover {color:hsl(var(--accent))}
+.theme-switch {display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:hsl(var(--muted))}
+.night,.light .day {display:none}
+.light .night {display:block}
+.main-nav {display:flex;gap:.3rem}
+.main-nav a {display:flex;gap:.5rem;align-items:center;justify-content:center;font-size:.92rem;font-weight:600;color:hsl(var(--muted-foreground));padding:.75rem;border-radius:2rem}
+.main-nav a:hover {color:hsl(var(--foreground))}
+.main-nav [aria-current] {color:hsl(var(--accent));background:hsl(var(--secondary))}
+@media(max-width:1023px){
+ .main-nav {position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);background:hsl(var(--card));border-top:1px solid hsl(var(--border));padding:.45rem .25rem calc(.45rem + env(safe-area-inset-bottom))}
+ .main-nav a {gap:.25rem;font-size:clamp(11px,3.2vw,14px);padding:.45rem 0;flex-direction:column;border-radius:.8rem}
+ main {padding-bottom:env(safe-area-inset-bottom)}
 }
-
-body {
-  min-height: 100vh;
-  background:
-    radial-gradient(circle at top left, rgb(236 247 243 / 0.85), transparent 34rem),
-    linear-gradient(180deg, #faf8f1 0%, #f4f0e7 100%);
-  color: hsl(var(--foreground));
-  font-size: 17px;
-  letter-spacing: 0;
+@media(max-width:370px){.brand svg{display:none}}
+.dashboard {padding:8px 0 24px}
+.welcome {display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;margin-bottom:24px}
+.kicker {font-size:.76rem;text-transform:uppercase;letter-spacing:.15em;font-weight:750;color:hsl(var(--accent))}
+.welcome h1 {font-size:clamp(2rem,4vw,3.15rem);letter-spacing:-.05em;line-height:1.2;font-weight:750;overflow-wrap:anywhere}
+.welcome em {font-style:normal;color:hsl(var(--accent))}
+.summary,.start {display:inline-flex;align-items:center;gap:9px;font-weight:700;font-size:15px;border-radius:40px}
+.summary {padding:10px 15px;background:hsl(var(--card));border:1px solid hsl(var(--border))}
+.start {padding:15px 22px;background:hsl(var(--primary));color:#0a1006;width:fit-content}
+.start:hover {background:#bcff71}
+.dash-grid {display:grid;grid-template-columns:minmax(0,1.58fr) minmax(375px,1fr);gap:20px}
+.panel,.training-hero {min-width:0;border:1px solid hsl(var(--border));border-radius:24px;padding:clamp(20px,2vw,28px);background:hsl(var(--card))}
+.panel {display:flex;flex-direction:column;gap:18px;font-size:1rem}
+.panel h2 {display:flex;align-items:center;gap:10px;font-weight:720;font-size:1.36rem;letter-spacing:-.03em}
+.panel h2 svg,.shortcuts a svg:first-child {color:hsl(var(--accent))}
+.training-hero {min-height:342px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:20px;color:white;padding:clamp(24px,3vw,44px);background:
+ linear-gradient(90deg,#0d110df5,transparent 75%),
+ url(/weights.svg) right -40px center/auto 100% no-repeat,
+ repeating-linear-gradient(124deg,transparent 0 32px,#aaff3917 33px,transparent 34px 58px),
+ radial-gradient(circle at 88% 25%,#6a982e,#223315 42%,#0c100e 80%)}
+.training-hero h2 {font-size:clamp(42px,4.9vw,74px);line-height:.99;letter-spacing:-.052em;font-weight:850}
+.training-hero .kicker {color:#adff4f;display:flex;align-items:center;gap:10px}
+.kicker span {width:8px;height:8px;border-radius:100%;background:currentColor;box-shadow:0 0 12px #aaff4480}
+.weekly {justify-content:space-between}
+.week-ring,.week-ring strong {display:grid;place-items:center;width:88px;height:88px;border-radius:50%}
+.week-ring strong {height:72px;width:72px;background:hsl(var(--card));font-size:1.25rem}
+.weekdays,.totals {display:flex;align-items:center;justify-content:space-between;text-align:center;font-size:.8rem;color:hsl(var(--muted-foreground))}
+.weekdays div {display:grid;justify-items:center;gap:6px}
+.weekdays span,.weekdays b {display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:hsl(var(--muted));color:hsl(var(--foreground));font-weight:600}
+.weekdays [aria-current] > * {outline:2px solid hsl(var(--accent));outline-offset:2px}
+.weekdays b {background:hsl(var(--primary));color:black}
+.totals {border-top:1px solid hsl(var(--border));padding-top:12px}
+.totals div {width:33%}
+.totals div+div {border-left:1px solid hsl(var(--border))}
+.totals strong {display:block;color:hsl(var(--foreground));font-size:1.4rem}
+.shortcuts>div {display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1}
+.shortcuts a {display:flex;align-items:center;gap:12px;background:hsl(var(--muted));padding:18px;border-radius:15px;font-weight:650}
+.shortcuts a:hover {background:hsl(var(--secondary))}
+.shortcuts svg {flex-shrink:0}
+.shortcuts a svg:last-child {margin-left:auto;color:hsl(var(--muted-foreground))}
+.answer-row,.answer-row span,.answer-row div {display:flex;align-items:center;gap:6px}
+.answer-row {font-size:.92rem;justify-content:space-between}
+.answer-row div {width:62%;gap:4px}
+.answer-row button {background:hsl(var(--muted));border-radius:10px;font-size:.87rem;font-weight:600;min-height:44px;flex:1}
+.answer-row [aria-pressed=true] {color:hsl(var(--primary-foreground));background:hsl(var(--primary))}
+@media(max-width:1100px){
+ .training-hero {background-size:auto,auto 80%,auto,auto;background-position:center,right -75px center,center,center}
+ .shortcuts a {padding:13px;font-size:.9rem;gap:8px}
 }
-
-button,
-a,
-input,
-select,
-textarea {
-  outline-color: hsl(var(--ring));
+@media(max-width:880px){
+ .dash-grid {grid-template-columns:minmax(0,1fr);gap:14px}
+ .training-hero {min-height:300px;background-position:center,right -35px center,center,center;background-size:auto,auto 100%,auto,auto}
+ .shortcuts {order:4}
+ .welcome {margin-bottom:18px}
+}
+@media(max-width:570px){
+ .training-hero {gap:14px;min-height:270px;background-position:center,right -55px top 6px,center,center;background-size:auto,auto 58%,auto,auto;padding:20px}
+ .training-hero h2 {font-size:clamp(36px,9.5vw,48px)}
+ .start {font-size:14px;padding:13px 16px}
+ .panel {padding:18px}
+ .shortcuts a {align-items:flex-start;flex-direction:column}
+ .shortcuts a svg:last-child {display:none}
+ .answer-row span svg {display:none}
+ .answer-row div {width:67%}
+ .answer-row button {font-size:13px}
+ .weekdays span,.weekdays b {width:29px;height:29px}
+}
+@media(max-width:370px){
+ .training-hero {background-position:center,right -70px top 4px,center,center;background-size:auto,auto 52%,auto,auto}
+ .answer-row {align-items:stretch;flex-direction:column}
+ .answer-row div {width:100%}
 }

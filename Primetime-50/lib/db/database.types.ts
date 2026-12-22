@@ -2,6 +2,7 @@
 // Regenerate the complete Supabase schema with pnpm db:types once a local stack is available.
 import { type Json } from "@/lib/types";
 
+type ReadinessRow = { user_id: string; logged_on: string; sleep: string; energy: string; soreness: string; discomfort: boolean };
 type ProfileRow = {
   id: string; user_id: string; role: "user" | "admin";
   display_name: string | null; date_of_birth: string | null; sex: string | null;
@@ -20,6 +21,7 @@ type Table<Row, Insert> = { Row: Row; Insert: Insert; Update: Partial<Insert>; R
 export type Database = {
   public: {
     Tables: {
+      daily_readiness: Table<ReadinessRow, ReadinessRow>;
       generated_budget_guard: Table<{ id: boolean; revision: number }, never>;
       generated_workout_policies: Table<{ id: string; rule_version: string; status: string; reviewer_name: string | null; reviewer_role: string | null; approved_at: string | null; source_uri: string; eligible_contexts: Json; rules: Json }, never>;
       generated_provider_activations: Table<{ id: string; status: string; reviewer_name: string | null; reviewer_role: string | null; approved_at: string | null; model: string; price_review_reference: string; reserve_microusd: number; daily_budget_microusd: number; user_daily_calls: number; min_interval_seconds: number }, never>;

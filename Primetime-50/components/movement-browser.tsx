@@ -29,7 +29,7 @@ export function MovementBrowser(){
       {styles.map((s,i)=>{
         const Icon=icons[i];
         return <button type="button" key={s} aria-pressed={style===s} onClick={()=>setStyle(s)}
-          className={"flex flex-wrap items-center gap-2 rounded-xl border p-3 font-bold "+(style===s?"bg-primary text-white":"bg-card hover:bg-secondary")}>
+          className={"flex flex-wrap items-center gap-2 rounded-xl border p-3 font-bold "+(style===s?"bg-primary text-primary-foreground":"bg-card hover:bg-secondary")}>
           <Icon size={19}/>{s}<span className="ml-auto text-sm font-normal">{movements.filter(m=>!i||m.styles.includes(s)).length}</span>
         </button>;
       })}
