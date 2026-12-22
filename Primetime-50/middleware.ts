@@ -1,3 +1,4 @@
+import { safeNext } from "@/lib/auth/redirect";
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { supabaseConfig } from "@/lib/config/public";
@@ -20,7 +21,8 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
-    url.searchParams.set("next", request.nextUrl.pathname);
+    const { pathname, search } = request.nextUrl;
+    url.searchParams.set("next", safeNext(pathname + search, safeNext(pathname)));
     const redirect = NextResponse.redirect(url);
     response.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie));
     redirect.headers.set("Cache-Control", "private, no-store");
