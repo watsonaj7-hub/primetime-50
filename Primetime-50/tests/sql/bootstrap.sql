@@ -2,6 +2,7 @@
 -- These roles and auth objects exist only in the new, disposable, no-TCP cluster.
 create role anon nologin noinherit;
 create role authenticated nologin noinherit;
+create role service_role nologin noinherit bypassrls;
 create schema auth;
 create table auth.users (id uuid primary key, raw_user_meta_data jsonb not null default '{}');
 create function auth.uid() returns uuid language sql stable as $$
