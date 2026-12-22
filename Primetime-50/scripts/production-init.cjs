@@ -14,8 +14,17 @@ stage="auth"
 const auth=await fetch(env("SUPABASE_URL")+"/auth/v1/settings",{headers:{apikey:env("SUPABASE_ANON_KEY")}})
 check(auth.ok)
 console.log("PF_AUTH",auth.status,(await auth.json()).external?.email)
+stage="certificate"
+let ca
+for(const url of ["https://supabase.com/downloads/prod-ca-2021.crt","https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt","https://supabase-downloads.s3.ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt"]){
+try{
+const cert=new crypto.X509Certificate(Buffer.from(await (await fetch(url,{signal:AbortSignal.timeout(5000)})).arrayBuffer()))
+if(cert.ca && cert.serialNumber==="6CBC4CA1DEB63F692D0A2024C67289C2D13D54F6" && cert.verify(cert.publicKey)){ca=cert.toString();break}
+}catch{}
+}
+check(ca)
 stage="connect"
-sql=postgres(u.href,{ssl:{rejectUnauthorized:true},prepare:false,max:1,connect_timeout:15,onnotice:()=>{}})
+sql=postgres(u.href,{ssl:{rejectUnauthorized:true,ca,servername:u.hostname},prepare:false,max:1,connect_timeout:15,onnotice:()=>{}})
 await sql.begin(async t=>{
 await t.unsafe("set local lock_timeout='5s'")
 await t.unsafe("select pg_advisory_xact_lock(51303627)")
