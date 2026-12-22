@@ -4,9 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 vi.mock("@/components/app-shell", () => ({ AppShell: ({ children }: { children: React.ReactNode }) => children }));
 import ProgressPage from "@/app/progress/page";
 import Home from "@/app/page";
-it("production progress and home render owned history and no invented personal metrics", () => {
+it("production progress and home render owned history and no invented personal metrics", async () => {
  for (const Page of [ProgressPage, Home]) {
-  const html = renderToStaticMarkup(createElement(Page));
+  const html = renderToStaticMarkup(await Page());
   expect(html).toContain("Workout history");
   for (const invented of ["-4.1 lb","-1.7 in","7,840","7h 12m","86%","+12%","83%","91%","Recovery score","Done today","7h 20m"]) expect(html).not.toContain(invented);
  }

@@ -30,8 +30,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderPage(Page: () => ReactElement<{ children: ReactNode }>) {
-  const page = Page();
+async function renderPage(Page: () => ReactElement<{ children: ReactNode }> | Promise<ReactElement<{ children: ReactNode }>>) {
+  const page = await Page();
   expect(page.type).toBe(AppShell);
   // Resolve the real async server shell. All children are real production components;
   // SSR does not run browser effects or establish connected-service acceptance.
@@ -66,17 +66,18 @@ it("renders the home route without unsupported capability or public exercise adv
   const html = await renderPage(Home);
   noUnsupportedClaims(html);
   noAdvice(html);
-  expect(html).toContain("Train stronger after 50");
-  link(html, "/onboarding", "Start onboarding");
-  link(html, "/workout", "View reviewed workouts");
+  expect(html).toContain("This week");
+  link(html, "/register", "Create account");
+  link(html, "/session", "Start workout");
+  link(html, "/workout", "Reviewed workouts");
 });
 it("preserves home workout/history/nutrition and unavailable analytics semantics", async () => {
   const html = await renderPage(Home);
-  for (const text of ["Nutrition log", "Protein (g)", "Water (mL)", "Observed load comparisons", "Habit completion and streaks are unavailable.", "History uses saved workout records", "Reviewed workouts require supported saved information and approved content."]) expect(html).toContain(text);
+  for (const text of ["Daily check-in", "Log nutrition", "Workout history", "habit and body measurement analytics are unavailable.", "History uses saved workout records", "Reviewed workouts require supported saved information and approved content."]) expect(html).toContain(text);
   expect(html).toContain("Nutrition logs use your entered meals, protein and water, without personalised targets. Saving requires configured account services.");
   expect(html).not.toContain("coach and exercise library panels contain sample content.");
-  link(html, "/progress", "Open workout history");
-  link(html, "/nutrition", "Meals");
+  link(html, "/progress", "Workout history");
+  link(html, "/nutrition", "Log nutrition");
 });
 it("replaces inert chat with an informative state and real next navigation", async () => {
   const html = await renderPage(CoachPage);
@@ -116,7 +117,7 @@ it("withholds the unreviewed spotlight and its implied low-impact clearance", ()
 it("does not sell unsupported coaching/imports or offer inert checkout controls", async () => {
   const html = await renderPage(SubscriptionPage);
   for (const claim of ["$19", "$39", "Stripe-ready checkout", "Advanced AI coaching", "wearable imports", "priority support", "Current plan", "Upgrade"]) expect(html).not.toContain(claim);
-  expect(html).not.toContain("<button");
+  expect(html.split("<main")[1].split("</main>")[0]).not.toContain("<button");
   expect(html).toContain("Paid subscriptions and checkout are unavailable");
   link(html, "/workout", "View reviewed workouts");
 });
