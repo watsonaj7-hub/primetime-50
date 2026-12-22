@@ -41,3 +41,30 @@ test("login preserves supported session links and drops unrelated query paramete
   await page.goto("/app/nutrition");
   await expect(page.locator('input[name="next"]')).toHaveValue("/nutrition");
 });
+
+test("mobile library supports mixed training, shortlisting and timed intervals",async({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  await page.goto("/library");
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  await button("HIIT 30").click();
+  await page.getByLabel("Search exercises").fill("rowing");
+  await expect(page.getByText("1 exercise",{exact:true})).toBeVisible();
+  await button("Bookmark Rowing, Stationary").click();
+  await button("Clear filters").click();
+  await button("Shortlist (1)").click();
+  await expect(page.getByText("Rowing, Stationary",{exact:true})).toBeVisible();
+  await button("Clear filters").click();
+  await button("Functional 35").click();
+  await page.getByLabel("Equipment",{exact:true}).selectOption("Sled");
+  await expect(page.getByText("Sled Push",{exact:true})).toBeVisible();
+  await page.getByText("Interval timer · work and rest").click();
+  await expect(button("Start timer")).toBeDisabled();
+  for(const label of ["Work (sec)","Rest (sec)","Rounds"]) await page.getByLabel(label).fill("2");
+  await button("Start timer").click();
+  await button("Pause").click();
+  await button("Resume").click();
+  await expect(page.getByText("Rest · Round 1 of 2")).toBeVisible();
+  await expect(page.getByText("Complete",{exact:true})).toBeVisible();
+  await button("Reset").click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});

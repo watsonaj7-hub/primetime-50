@@ -1,4 +1,5 @@
 "use client";
+import { TrainingClock } from "@/components/training-clock";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ export function WorkoutView({ state, controller, compact = false }: { state: Wor
           <form className="min-w-0 space-y-4" aria-busy={state.busy} noValidate onSubmit={e => { e.preventDefault(); void controller.save(); }}>
             {r.prescription_snapshot.prescription.exercises.map(ex => <fieldset key={ex.exercise_key} disabled={locked || r.completed} className="min-w-0 space-y-3 rounded-[8px] border bg-background p-3">
               <legend className="max-w-full px-1 text-lg font-semibold">{ex.exercise_name}</legend>
+              {!r.completed && <TrainingClock key={r.id + ex.exercise_key} restSeconds={ex.rest_seconds} />}
               {ex.duration_seconds !== null && <p className="text-sm">The prescription uses seconds. This logger records factual reps, kg and RPE; it does not record duration or convert seconds to reps.</p>}
               {r.exercise_set_logs.filter(s => s.exercise_key === ex.exercise_key).sort((a,b) => a.set_number - b.set_number).map(set => {
                 const draft = state.drafts.find(s => s.id === set.id)!;

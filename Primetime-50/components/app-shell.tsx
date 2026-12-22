@@ -61,6 +61,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
             </Button>
           </nav>
           <div className="flex items-center gap-2">
+            <Link href="/library" className="inline-flex min-h-11 items-center text-sm font-semibold lg:hidden">Library</Link>
             <Link href="/settings" className="text-sm font-semibold lg:hidden">Settings</Link>
             {authenticated ? <UserMenu /> : <Button asChild variant="outline"><Link href="/login">Sign in</Link></Button>}
           </div>

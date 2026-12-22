@@ -14,6 +14,7 @@ export function ExerciseSpotlight() {
           Starter exercise advice is withheld until Austin signs off the content.
           Reviewed workouts require supported saved information and approved content.
         </p>
+        <Button asChild variant="outline"><Link href="/library">Browse exercises</Link></Button>
         <Button asChild><Link href="/workout">View reviewed workouts</Link></Button>
       </CardContent>
     </Card>
