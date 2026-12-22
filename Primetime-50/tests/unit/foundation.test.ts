@@ -31,3 +31,14 @@ describe("callback redirects", () => {
   it.each(["https://evil.example", "//evil.example", "/\\evil.example", "/settings?next=https://evil.example", "/auth/callback", null])("rejects unsafe destination %s", path => expect(safeNext(path)).toBe("/onboarding"));
   it("allows known destinations", () => expect(safeNext("/settings")).toBe("/settings"));
 });
+
+describe("sign-in return links", () => {
+  const id = "16204e21-79ca-4eb8-bf7b-30d65bfda1f4";
+  it.each(["/progress?id=", "/workout?id=", "/workout?catalogue="])("retains %s with a UUID", prefix => {
+    expect(safeNext(prefix + id)).toBe(prefix + id);
+  });
+  it("normalises the alternate nutrition URL", () => expect(safeNext("/app/nutrition")).toBe("/nutrition"));
+  it.each(["/progress?id=123", "/progress?catalogue=" + id, "/workout?id=" + id + "&id=" + id, "/workout?id=" + id + "#extra", "/settings?id=" + id])("drops unsupported links %s", path => {
+    expect(safeNext(path)).toBe("/onboarding");
+  });
+});

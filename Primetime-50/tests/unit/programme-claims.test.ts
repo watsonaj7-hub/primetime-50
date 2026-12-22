@@ -7,6 +7,7 @@ const account = vi.hoisted(() => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: account.createClient }));
 import Home from "@/app/page";
 import CoachPage from "@/app/coach/page";
+import movements from "@/lib/movements.json";
 import LibraryPage from "@/app/library/page";
 import SubscriptionPage from "@/app/subscription/page";
 import { metadata } from "@/app/layout";
@@ -90,7 +91,14 @@ it("replaces inert chat with an informative state and real next navigation", asy
 });
 it("withholds every public library cue, contraindication, regression and progression", async () => {
   const html = await renderPage(LibraryPage);
-  noAdvice(html);
+  // Standalone names like "Barbell Glute Bridge" contain starter regression
+  // words. Only exempt the exact catalogue titles and their bookmark labels.
+  const withoutTitles = movements.reduce((result, movement) => {
+    const title = movement.name.replaceAll("'", "&#x27;");
+    return result.replace('>' + title + '</h2>', '></h2>')
+      .replace('aria-label="Bookmark ' + title + '"', 'aria-label="Bookmark"');
+  }, html);
+  noAdvice(withoutTitles);
   expect(html).toContain("Exercise library");
   expect(html).toContain("Exercise guidance is withheld pending review");
   expect(html).toContain("Austin");

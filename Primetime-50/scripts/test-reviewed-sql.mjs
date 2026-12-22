@@ -24,7 +24,7 @@ try {
   const sql=text=>run('psql',['-X','-h',socket,'-p','55463','-U','primefit_fixture_owner','-d','postgres','-v','ON_ERROR_STOP=1','--no-psqlrc'],text);
   sql(readFileSync(join(app,'tests/sql/draft-bootstrap.sql'),'utf8'));
   const migrations=readdirSync(join(app,'supabase/migrations')).filter(n=>/^\d+_.+\.sql$/.test(n)).sort();
-  if(migrations.length!==7)throw new Error('Expected exactly seven current candidate migrations');
+  if(migrations.length!==9)throw new Error('Expected exactly nine current candidate migrations');
   for(const name of migrations){const bytes=readFileSync(join(app,'supabase/migrations',name));sql('begin;\n'+bytes.toString('utf8')+'\ncommit;\n');console.log(`APPLIED ${name} sha256=${createHash('sha256').update(bytes).digest('hex')}`);}
   const fixture=readFileSync(join(app,'tests/sql/reviewed-catalogue.sql'),'utf8');sql(fixture);
   const connect=()=>postgres({host:socket,port:55463,username:'primefit_fixture_owner',database:'postgres',max:1,prepare:false,connect_timeout:5});

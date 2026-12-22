@@ -36,7 +36,7 @@ try {
   // Only the documented Supabase SQL interface is modelled. No Auth or REST service is emulated.
   sql(readFileSync(join(app, "tests/sql/bootstrap.sql"), "utf8"));
   const migrations = readdirSync(join(app, "supabase/migrations")).filter(name => /^\d+_.+\.sql$/.test(name)).sort();
-  if (migrations.length !== 7) throw new Error("Expected exactly seven current candidate migrations.");
+  if (migrations.length !== 9) throw new Error("Expected exactly nine current candidate migrations.");
   for (const name of migrations) {
     const bytes = readFileSync(join(app, "supabase/migrations", name));
     sql("begin;\n" + bytes.toString("utf8") + "\ncommit;\n");

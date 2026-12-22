@@ -19,12 +19,109 @@ test("invalid callback redirects remain on the application", async ({ page }) =>
   await expect(page).toHaveURL(/127\.0\.0\.1:3100\/login\?error=callback/);
   await expect(page.getByText("Your sign-in link could not be verified. Please request another link.", { exact: true })).toBeVisible();
 });
-test("register controls are labelled, and public exercise content still works", async ({ page }) => {
+test("register controls are labelled, and unreviewed guidance stays withheld", async ({ page }) => {
   await page.goto("/register");
   await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Confirm password", { exact: true })).toBeVisible();
   await page.goto("/library");
-  await expect(page.locator("article")).toHaveCount(50);
-  await expect(page.getByText("sample content", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Exercise guidance is withheld pending review" })).toBeVisible();
+  await expect(page.locator("article")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "View reviewed workouts" })).toHaveAttribute("href", "/workout");
+});
+
+test("login preserves supported session links and drops unrelated query parameters", async ({ page }) => {
+  const id = "16204e21-79ca-4eb8-bf7b-30d65bfda1f4";
+  for (const path of ["/workout?id=", "/progress?id=", "/workout?catalogue="]) {
+    await page.goto(path + id);
+    await expect(page.locator('input[name="next"]')).toHaveValue(path + id);
+  }
+  await page.goto("/progress?id=" + id + "&extra=1");
+  await expect(page.locator('input[name="next"]')).toHaveValue("/progress");
+  await page.goto("/app/nutrition");
+  await expect(page.locator('input[name="next"]')).toHaveValue("/nutrition");
+});
+
+test("mobile library supports mixed training, shortlisting and timed intervals",async({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  await page.goto("/library");
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  await button("HIIT 30").click();
+  await page.getByLabel("Search exercises").fill("rowing");
+  await expect(page.getByText("1 exercise",{exact:true})).toBeVisible();
+  await button("Bookmark Rowing, Stationary").click();
+  await button("Clear filters").click();
+  await button("Shortlist (1)").click();
+  await expect(page.getByText("Rowing, Stationary",{exact:true})).toBeVisible();
+  await button("Clear filters").click();
+  await page.getByRole("combobox",{name:"Primary muscle"}).selectOption("chest");
+  await expect(page.getByText("Dumbbell Bench Press",{exact:true})).toBeVisible();
+  await button("Clear filters").click();
+  await button("Functional 35").click();
+  await page.getByRole("combobox",{name:"Equipment"}).selectOption("Sled");
+  await expect(page.getByText("Sled Push",{exact:true})).toBeVisible();
+  await page.getByText("Interval timer · work and rest").click();
+  await expect(button("Start timer")).toBeDisabled();
+  for(const label of ["Work (sec)","Rest (sec)","Rounds"]) await page.getByLabel(label).fill("2");
+  await button("Start timer").click();
+  await button("Pause").click();
+  await button("Resume").click();
+  await expect(page.getByText("Rest · Round 1 of 2")).toBeVisible();
+  await expect(page.getByText("Complete",{exact:true})).toBeVisible();
+  await button("Reset").click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("mobile builder creates a mixed draft, swaps, downloads and clears stale choices",async({page})=>{
+ await page.setViewportSize({width:375,height:812});
+ await page.goto("/builder");
+ const button=(name:string)=>page.getByRole("button",{name,exact:true});
+ await expect(button("Hybrid")).toHaveAttribute("aria-pressed","true");
+ await button("Bodyweight").click();
+ await button("Build my week").click();
+ await expect(page.locator("form").getByRole("alert")).toContainText("No Strength");
+ await button("Bodyweight").click();
+ await button("Dumbbells").click();
+ await page.getByLabel("Minutes per session").fill("29");
+ await page.getByRole("combobox",{name:"Days per week"}).selectOption("2");
+ await button("Build my week").click();
+ await expect(page.getByText(/58 min per week/)).toBeVisible();
+ const first=page.getByRole("combobox",{name:"Monday movement 1"});
+ await first.selectOption("Hammer_Curls");
+ const file=page.waitForEvent("download");
+ await button("Download draft").click();
+ const draft=await file;
+ expect(draft.suggestedFilename()).toBe("PrimeFit-Hybrid-week.txt");
+ const content=await (await import("node:fs/promises")).readFile(await draft.path(),"utf8");
+ expect(content).toContain("Hammer Curls");
+ expect(content).toContain("Thursday");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+ await button("Functional").click();
+ await expect(first).toHaveCount(0);
+ await button("Build my week").click();
+ await expect(first).toBeVisible();
+});
+
+test("mobile personal session records actuals, auto-rest, undo and recovery export",async({page})=>{
+ await page.setViewportSize({width:375,height:812});
+ await page.goto("/session");
+ const click=(name:string)=>page.getByRole("button",{name,exact:true}).click();
+ await page.getByRole("combobox",{name:"Exercise"}).selectOption({label:"Barbell Curl"});
+ await page.getByLabel(/Automatic rest/).fill("60");
+ await click("Start session");
+ async function record(){
+   for(const [label,n] of [["Reps","8"],["Load (kg)","12.5"],["RPE","7"]])await page.getByLabel(label,{exact:true}).last().fill(n);
+   await click("Log set");
+ }
+ await record();
+ await expect(page.getByRole("timer")).toHaveText(/00:5[0-9]/);
+ await click("Pause");await click("Undo last set");await record();
+ await click("Finish session");
+ await expect(page.getByText("Barbell Curl · Set 1")).toBeVisible();
+ await click("Fresh");
+ const download=page.waitForEvent("download");await click("Download session notes");
+ const content=await (await import("node:fs/promises")).readFile(await (await download).path(),"utf8");
+ expect(content).toContain("8 reps · 12.5 kg · RPE 7");
+ expect(content).toContain("Recovery check-in: Fresh");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
