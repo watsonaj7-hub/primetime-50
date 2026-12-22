@@ -54,8 +54,11 @@ test("mobile library supports mixed training, shortlisting and timed intervals",
   await button("Shortlist (1)").click();
   await expect(page.getByText("Rowing, Stationary",{exact:true})).toBeVisible();
   await button("Clear filters").click();
+  await page.getByRole("combobox",{name:"Primary muscle"}).selectOption("chest");
+  await expect(page.getByText("Dumbbell Bench Press",{exact:true})).toBeVisible();
+  await button("Clear filters").click();
   await button("Functional 35").click();
-  await page.getByLabel("Equipment",{exact:true}).selectOption("Sled");
+  await page.getByRole("combobox",{name:"Equipment"}).selectOption("Sled");
   await expect(page.getByText("Sled Push",{exact:true})).toBeVisible();
   await page.getByText("Interval timer · work and rest").click();
   await expect(button("Start timer")).toBeDisabled();

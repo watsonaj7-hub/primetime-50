@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { MovementBrowser } from "@/components/movement-browser";
 
 export default function LibraryPage() {
-  return <AppShell>
+  return <AppShell showOverview={false}>
     <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
       <div>
         <h1 className="text-3xl font-bold">Exercise library</h1>
@@ -14,7 +14,7 @@ export default function LibraryPage() {
     </div>
     <aside className="mb-5 border-l-4 border-primary pl-3 text-sm">
       <h2 className="font-bold">Exercise guidance is withheld pending review</h2>
-      <p>Austin’s review is pending. These listings are for browsing. Only approved workouts can be started.</p>
+      <p>Browse only until Austin completes the review.</p>
     </aside>
     <MovementBrowser />
   </AppShell>;
