@@ -10,7 +10,7 @@ export default function LibraryPage() {
         <h1 className="text-3xl font-bold">Exercise library</h1>
         <p>Explore traditional strength, functional movements and HIIT options.</p>
       </div>
-      <Button asChild><Link href="/workout">View reviewed workouts</Link></Button>
+      <div className="flex flex-wrap gap-2"><Button asChild><Link href="/builder">Build a week</Link></Button><Button variant="outline" asChild><Link href="/workout">View reviewed workouts</Link></Button></div>
     </div>
     <aside className="mb-5 border-l-4 border-primary pl-3 text-sm">
       <h2 className="font-bold">Exercise guidance is withheld pending review</h2>

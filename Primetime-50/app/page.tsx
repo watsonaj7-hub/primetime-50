@@ -50,7 +50,8 @@ export default function Home() {
             Record workouts, inspect saved history, and log meals, protein and water without
             personalised targets. Workout availability depends on supported saved information and approved content.
           </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-8 flex flex-col flex-wrap gap-3 sm:flex-row">
+            <Button asChild size="lg" variant="secondary"><Link href="/builder">Build a week</Link></Button>
             <Button asChild size="lg" variant="secondary">
               <Link href="/onboarding">
                 Start onboarding <ArrowRight className="h-5 w-5" />

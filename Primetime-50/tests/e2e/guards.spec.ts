@@ -71,3 +71,33 @@ test("mobile library supports mixed training, shortlisting and timed intervals",
   await button("Reset").click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test("mobile builder creates a mixed draft, swaps, downloads and clears stale choices",async({page})=>{
+ await page.setViewportSize({width:375,height:812});
+ await page.goto("/builder");
+ const button=(name:string)=>page.getByRole("button",{name,exact:true});
+ await expect(button("Hybrid")).toHaveAttribute("aria-pressed","true");
+ await button("Bodyweight").click();
+ await button("Build my week").click();
+ await expect(page.getByRole("alert")).toContainText("No Strength");
+ await button("Bodyweight").click();
+ await button("Dumbbells").click();
+ await page.getByLabel("Minutes per session").fill("29");
+ await page.getByRole("combobox",{name:"Days per week"}).selectOption("2");
+ await button("Build my week").click();
+ await expect(page.getByText(/58 min per week/)).toBeVisible();
+ const first=page.getByRole("combobox",{name:"Monday movement 1"});
+ await first.selectOption("Hammer_Curls");
+ const file=page.waitForEvent("download");
+ await button("Download draft").click();
+ const draft=await file;
+ expect(draft.suggestedFilename()).toBe("PrimeFit-Hybrid-week.txt");
+ const content=await (await import("node:fs/promises")).readFile(await draft.path(),"utf8");
+ expect(content).toContain("Hammer Curls");
+ expect(content).toContain("Thursday");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+ await button("Functional").click();
+ await expect(first).toHaveCount(0);
+ await button("Build my week").click();
+ await expect(first).toBeVisible();
+});
