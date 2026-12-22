@@ -79,7 +79,7 @@ test("mobile builder creates a mixed draft, swaps, downloads and clears stale ch
  await expect(button("Hybrid")).toHaveAttribute("aria-pressed","true");
  await button("Bodyweight").click();
  await button("Build my week").click();
- await expect(page.getByRole("alert")).toContainText("No Strength");
+ await expect(page.locator("form").getByRole("alert")).toContainText("No Strength");
  await button("Bodyweight").click();
  await button("Dumbbells").click();
  await page.getByLabel("Minutes per session").fill("29");
