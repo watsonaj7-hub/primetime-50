@@ -1,4 +1,5 @@
 "use client";
+import { draftExample } from "@/lib/draft-examples";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import {
@@ -47,10 +48,12 @@ const input =
   "mt-1 w-full rounded-lg border bg-card px-3 py-3 text-base font-normal";
 
 export function WeeklyBuilder({
+  showExamples,
   defaults,
   recent,
   owner,
 }: {
+  showExamples: boolean;
   defaults: PlanDefaults | null;
   recent: string[] | null;
   owner?: string;
@@ -168,6 +171,11 @@ export function WeeklyBuilder({
       "Library level: up to " + level,
       ...(mode === "Hybrid" ? ["Time split: " + focus] : []),
       disclaimer,
+      ...(showExamples
+        ? [
+            "Sample targets for review only. These examples are not personalised exercise advice.",
+          ]
+        : []),
       "Equipment: " + gear.join(", "),
     ];
     for (const session of week) {
@@ -180,7 +188,8 @@ export function WeeklyBuilder({
             " | " +
             slot.move.name +
             " | " +
-            requirements(slot.move).join(" + "),
+            requirements(slot.move).join(" + ") +
+            (showExamples ? " | Example: " + draftExample(slot) : ""),
         );
     }
     const url = URL.createObjectURL(
@@ -514,7 +523,24 @@ export function WeeklyBuilder({
             <p className="mt-1 font-semibold text-primary">
               {minutes} min per session · {days * Number(minutes)} min per week
             </p>
-            <p className="mt-3 text-sm">{disclaimer}</p>
+            <p className="mt-3 text-sm">
+              {showExamples
+                ? "Sample targets for review only. They are not personalised exercise advice. Blocks include setup and rest."
+                : disclaimer}
+            </p>
+            <div className="mt-4 rounded-lg border p-3">
+              <Button asChild>
+                <a href="/session" target="_blank" rel="noopener noreferrer">
+                  Open workout log ↗
+                </a>
+              </Button>
+              <p className="mt-2 text-sm">
+                Your plan stays open in this tab. In the new tab, select each
+                exercise and log your actual reps, weight and effort. Sign in
+                before starting to save sets to Progress when you finish. Timed
+                intervals are not saved as sets.
+              </p>
+            </div>
             {week.length > 0 ? (
               <>
                 <div
@@ -640,6 +666,14 @@ export function WeeklyBuilder({
                         </option>
                       ))}
                     </select>
+                    {showExamples && (
+                      <p className="mt-2 rounded-lg bg-muted p-3 font-semibold">
+                        <span className="block text-sm text-muted-foreground">
+                          Example target
+                        </span>
+                        {draftExample(slot)}
+                      </p>
+                    )}
                     <p className="mt-1 text-sm text-muted-foreground">
                       {requirements(slot.move).join(" + ")} · {slot.move.level}{" "}
                       ·{" "}
@@ -660,9 +694,11 @@ export function WeeklyBuilder({
               <TrainingClock />
             </details>
           )}
-          <Button asChild>
-            <Link href="/session">Log my own session</Link>
-          </Button>
+          {!week.length && (
+            <Button asChild>
+              <Link href="/session">Log my own session</Link>
+            </Button>
+          )}
           <Button asChild variant="outline">
             <Link href="/workout">View reviewed workouts</Link>
           </Button>
