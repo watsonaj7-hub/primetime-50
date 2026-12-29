@@ -200,3 +200,46 @@ test("mobile builder respects custom days, focus and movement exclusions",async(
   await expect(page.getByText("Strength · 45 min")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test("planned mobile workout keeps swapped movements, logs actuals and returns to the same week",async({page})=>{
+ await page.setViewportSize({width:375,height:812});
+ await page.goto("/builder");
+ const click=(name:string)=>page.getByRole("button",{name,exact:true}).click();
+ await click("Dumbbells");
+ await click("Build my week");
+ const first=page.getByRole("combobox",{name:"Monday movement 1"});
+ await first.selectOption("Hammer_Curls");
+ const start=page.locator("#start-0");
+ if(process.env.BUILDER_EXAMPLES!=="1"){
+   await expect(start).toHaveCount(0);
+   return;
+ }
+ await start.click();
+ await expect(page.getByRole("heading",{name:"Monday workout"})).toBeVisible();
+ await expect(page.getByText(/Example · 3 sets × 8 reps/)).toBeVisible();
+ await expect(page.getByLabel(/Automatic rest/)).toHaveValue("90");
+ const actual=page.getByLabel("Reps",{exact:true}).last();
+ await expect(actual).toHaveValue("");
+ for(const [label,n] of [["Reps","7"],["Load (kg)","12"],["RPE","6"]])await page.getByLabel(label,{exact:true}).last().fill(n);
+ await click("Log set");
+ await expect(page.getByText("✓ Set 1",{exact:true})).toBeVisible();
+ await expect(page.getByRole("timer")).toBeVisible();
+ await page.getByRole("button",{name:/Next exercise/}).click();
+ await page.getByRole("button",{name:/Hammer Curls.*1\/3/}).click();
+ await expect(page.getByText(/Set 2 · Target/)).toBeVisible();
+ await page.getByRole("button",{name:/0\/6/}).click();
+ await expect(page.getByLabel("Work (sec)")).toHaveValue("20");
+ await click("Mark round complete");
+ await click("Undo round");
+ await click("Mark round complete");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+ await click("Finish session");
+ const download=page.waitForEvent("download");
+ await click("Download session notes");
+ const text=await (await import("node:fs/promises")).readFile(await (await download).path(),"utf8");
+ expect(text).toContain("Hammer Curls #1 · 7 reps · 12 kg · RPE 6");
+ expect(text).toContain("1 timed round completed");
+ page.once("dialog",d=>d.accept());
+ await click("Back to my week");
+ await expect(first).toHaveValue("Hammer_Curls");
+});

@@ -82,3 +82,37 @@ export function bestLoads(records: HistoryRecord[]) {
     (a, b) => a.name.localeCompare(b.name) || a.reps - b.reps,
   );
 }
+
+// decodeHistory supplies newest first. Do not fill gaps from older sessions.
+export function comparison(records: HistoryRecord[]) {
+  const previous = new Map<
+    string,
+    {
+      number: number;
+      reps: number | null;
+      kg: number | null;
+      effort: number | null;
+    }[]
+  >();
+  for (const record of records) {
+    if (!record.completed || record.record_mode !== "personal") continue;
+    const seen = new Set(previous.keys());
+    for (const s of record.exercise_set_logs) {
+      if (seen.has(s.exercise_name)) continue;
+      const rows = previous.get(s.exercise_name) ?? [];
+      rows.push({
+        number: s.set_number,
+        reps: s.reps,
+        kg: s.weight,
+        effort: s.rpe,
+      });
+      previous.set(s.exercise_name, rows);
+    }
+  }
+  return {
+    previous: Object.fromEntries(previous),
+    best: bestLoads(records)
+      .filter((row) => row.mode === "personal")
+      .map(({ name, reps, kg }) => ({ name, reps, kg })),
+  };
+}

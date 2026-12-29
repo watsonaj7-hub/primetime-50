@@ -1,5 +1,8 @@
 "use client";
 import { draftExample } from "@/lib/draft-examples";
+import { PersonalSession } from "@/components/personal-session";
+import { prepareLog } from "@/app/builder/actions";
+import type { comparison } from "@/lib/session";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import {
@@ -73,6 +76,35 @@ export function WeeklyBuilder({
   const [days, setDays] = useState(defaults?.days ?? 3);
   const [gear, setGear] = useState(defaults?.gear ?? ["Bodyweight"]);
   const [week, setWeek] = useState<ReturnType<typeof buildWeek>>([]);
+  const [active, setActive] = useState<{
+    index: number;
+    history: ReturnType<typeof comparison> | null;
+  } | null>(null);
+  const [startError, setStartError] = useState("");
+  async function begin(index: number) {
+    const ticket = ++request.current;
+    setBusy(true);
+    setStartError("");
+    try {
+      const result = owner
+        ? await prepareLog(owner, dayKey(new Date()))
+        : { history: null, error: undefined };
+      if (ticket !== request.current) return;
+      if (result.error) {
+        setStartError(result.error);
+        return;
+      }
+      setActive({ index, history: result.history });
+      window.scrollTo(0, 0);
+    } catch {
+      if (ticket === request.current)
+        setStartError(
+          "Couldn’t verify your account or check-in. Refresh and try again.",
+        );
+    } finally {
+      if (ticket === request.current) setBusy(false);
+    }
+  }
   const [error, setError] = useState("");
   const [variant, setVariant] = useState(0);
   const output = useRef<HTMLHeadingElement>(null);
@@ -91,6 +123,7 @@ export function WeeklyBuilder({
   function invalidate() {
     request.current++;
     setBusy(false);
+    setStartError("");
     setCheckIn("");
     setWeek([]);
     setError("");
@@ -100,6 +133,7 @@ export function WeeklyBuilder({
     const ticket = ++request.current;
     setBusy(true);
     setError("");
+    setStartError("");
     setCheckIn("");
     try {
       const next = buildWeek(
@@ -201,6 +235,24 @@ export function WeeklyBuilder({
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
+  if (active)
+    return (
+      <PersonalSession
+        owner={owner}
+        history={active.history?.best ?? null}
+        previous={active.history?.previous}
+        plan={week[active.index]}
+        onBack={() => {
+          setActive(null);
+          requestAnimationFrame(() =>
+            document.getElementById("start-" + active.index)?.focus(),
+          );
+        }}
+      />
+    );
+  const today = week.findIndex(
+    (s) => s.day === weekdays[(new Date().getDay() + 6) % 7],
+  );
   return (
     <div className="space-y-5">
       <div className="rounded-2xl bg-primary p-5 text-primary-foreground sm:p-7">
@@ -535,10 +587,16 @@ export function WeeklyBuilder({
                 </a>
               </Button>
               <p className="mt-2 text-sm">
-                Your plan stays open in this tab. In the new tab, select each
-                exercise and log your actual reps, weight and effort. Sign in
-                before starting to save sets to Progress when you finish. Timed
-                intervals are not saved as sets.
+                {showExamples && week.length ? (
+                  "Start a day below to load its exercises and sample targets here. Open workout log is for manual entry. Sign in before starting to save rep-based sets. Timed rounds are download only."
+                ) : (
+                  <>
+                    Your plan stays open in this tab. In the new tab, select
+                    each exercise and log your actual reps, weight and effort.
+                    Sign in before starting to save sets to Progress when you
+                    finish. Timed intervals are not saved as sets.
+                  </>
+                )}
               </p>
             </div>
             {week.length > 0 ? (
@@ -615,6 +673,21 @@ export function WeeklyBuilder({
                 {day}
                 <span>{minutes} min</span>
               </h3>
+              {showExamples && (
+                <>
+                  <Button
+                    id={"start-" + di}
+                    className="mt-3 w-full"
+                    disabled={busy}
+                    onClick={() => begin(di)}
+                  >
+                    {di === today
+                      ? "Start today’s workout"
+                      : "Start " + day + "’s workout"}
+                  </Button>
+                  {startError && <p role="alert">{startError}</p>}
+                </>
+              )}
               {slots.map((slot, si) => {
                 const choices = pool.filter(
                   (m) =>
