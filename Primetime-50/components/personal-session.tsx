@@ -122,7 +122,7 @@ export function PersonalSession({
   ].join("\n");
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <section className="rounded-2xl bg-primary p-5 text-white">
+      <section className="rounded-2xl bg-primary p-5 text-primary-foreground">
         <h1 className="text-3xl font-bold">
           {finished ? "Session summary" : "Personal workout"}
         </h1>
@@ -139,7 +139,7 @@ export function PersonalSession({
             </>
           )}
         </p>
-        <div className="grid grid-cols-3 gap-2 border-t border-white/40 pt-3 text-sm">
+        <div className="grid grid-cols-3 gap-2 border-t border-black/30 pt-3 text-sm">
           {[
             [
               "Elapsed",

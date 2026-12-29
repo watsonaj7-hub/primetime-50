@@ -102,7 +102,7 @@ export function WeeklyBuilder({
   }
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl bg-primary p-5 text-white sm:p-7">
+      <div className="rounded-2xl bg-primary p-5 text-primary-foreground sm:p-7">
         <p className="mb-2 text-xs font-semibold uppercase tracking-widest">
           PrimeFit 50+ · Weekly planner
         </p>
@@ -140,7 +140,7 @@ export function WeeklyBuilder({
                     className={
                       "rounded-xl border-2 p-3 text-left " +
                       (mode === name
-                        ? "border-primary bg-teal-50 text-primary"
+                        ? "border-primary bg-secondary text-primary"
                         : "border-transparent bg-background")
                     }
                   >
@@ -227,7 +227,7 @@ export function WeeklyBuilder({
                   }}
                   className={
                     "inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-sm font-semibold " +
-                    (gear.includes(item) ? "bg-primary text-white" : "bg-card")
+                    (gear.includes(item) ? "bg-primary text-primary-foreground" : "bg-card")
                   }
                 >
                   {gear.includes(item) && <Check size={15} />}

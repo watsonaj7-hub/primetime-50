@@ -125,3 +125,29 @@ test("mobile personal session records actuals, auto-rest, undo and recovery expo
  expect(content).toContain("Recovery check-in: Fresh");
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test("Home navigation and theme persist on mobile and desktop",async({page})=>{
+  for(const width of [375,1280]){
+    await page.setViewportSize({width,height:812});
+    await page.goto("/");
+    const toggle=(name:string)=>page.getByRole("button",{name});
+    await toggle("Switch to light mode").click();
+    await expect(page.locator("html")).toHaveClass("light");
+    await page.reload();
+    await expect(toggle("Switch to dark mode")).toBeVisible();
+    await expect(page.getByRole("navigation",{name:"Main"}).getByRole("link")).toHaveCount(5);
+    await page.getByRole("link",{name:"Start workout"}).click();
+    await expect(page).toHaveURL("/session");
+    await toggle("Switch to dark mode").click();
+    await expect(page.locator("html")).not.toHaveClass("light");
+    await page.getByRole("navigation").getByRole("link",{name:"Home"}).click();
+    await expect(page).toHaveURL("/");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+test("Daily check-ins require sign-in and same-origin writes",async({request})=>{
+  expect([401,503]).toContain((await request.get("/api/readiness")).status());
+  for(const method of ["PUT","DELETE"]){
+    expect((await request.fetch("/api/readiness",{method,headers:{Origin:"https://example.com"}})).status()).toBe(403);
+  }
+});

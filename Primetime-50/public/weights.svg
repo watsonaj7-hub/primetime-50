@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -45 600 490">
+<defs>
+ <linearGradient id="metal" x2="0" y2="1">
+  <stop stop-color="#080b06"/><stop offset=".16" stop-color="#707b69"/><stop offset=".24" stop-color="#ebf2df"/><stop offset=".32" stop-color="#858b81"/><stop offset=".52" stop-color="#191d19"/><stop offset=".73" stop-color="#484e4a"/><stop offset=".93" stop-color="#10150e"/><stop offset="1" stop-color="#94d247"/>
+ </linearGradient>
+ <linearGradient id="rubber" x2=".12" y2="1">
+  <stop stop-color="#c2fe7e"/><stop offset=".025" stop-color="#526244"/><stop offset=".13" stop-color="#191e19"/><stop offset=".22" stop-color="#373e34"/><stop offset=".4" stop-color="#121513"/><stop offset=".77" stop-color="#040605"/><stop offset=".96" stop-color="#171b13"/><stop offset="1" stop-color="#52792b"/>
+ </linearGradient>
+ <linearGradient id="face" x2=".75" y2=".85"><stop stop-color="#495340"/><stop offset=".28" stop-color="#21261e"/><stop offset=".85" stop-color="#090b09"/><stop offset="1" stop-color="#171d13"/></linearGradient>
+ <pattern id="mesh" width="5" height="5" patternUnits="userSpaceOnUse"><path d="m0 0 5 5m0-5-5 5" stroke="#050604" opacity=".65" stroke-width="1"/></pattern>
+ <g id="plate">
+  <path d="M0-116H49A73 116 0 0 1 49 116H0A73 116 0 0 1 0-116Z" fill="url(#rubber)" stroke="#070908" stroke-width="2"/>
+  <ellipse cy="0" rx="73" ry="116" fill="url(#face)" stroke="url(#rubber)" stroke-width="4"/>
+  <ellipse rx="60" ry="96" fill="#0c0f0b" stroke="#090c08" stroke-width="6"/>
+  <ellipse rx="58" ry="93" fill="url(#face)" stroke="#a4ff39" stroke-width="3"/>
+  <ellipse rx="25" ry="40" fill="#060705" stroke="url(#rubber)" stroke-width="5"/>
+  <ellipse rx="16" ry="25" fill="url(#metal)"/><ellipse rx="10" ry="16" fill="#070907"/>
+ </g>
+</defs>
+<g transform="translate(249 199) rotate(-33)">
+ <use href="#plate" x="183"/><use href="#plate" x="140"/><use href="#plate" x="97"/>
+ <path d="M-154-24H99A15 24 0 0 1 99 24H-154Z" fill="url(#metal)"/>
+ <path d="M-135-23H69V23H-135Z" fill="url(#mesh)"/>
+ <use href="#plate" x="-135"/><use href="#plate" x="-179"/><use href="#plate" x="-223"/>
+ <text x="-319" y="-51" transform="scale(.7 1)" font-size="36" font-family="Arial,sans-serif" font-style="italic" font-weight="900" fill="#b1ff51" text-anchor="middle">50+</text>
+ <path d="M-242 57h38m-34 8h30" stroke="#b1ff51" stroke-width="4"/>
+</g></svg>

@@ -75,6 +75,17 @@ test("register, confirm, onboard, save, log out/in and edit a private profile", 
     }
     await page.getByRole("button", { name: "Save profile", exact: true }).press("Enter");
     await expect(page).toHaveURL("/");
+    await expect(page.locator("h1")).toContainText("Browser");
+    await expect(page.getByText("0 of 3 training days")).toBeVisible();
+    for (const name of ["Good", "Steady", "Mild", "No", "Save check-in"]) {
+      await page.getByRole("button", {name, exact:true}).click();
+    }
+    await expect(page.getByText("Saved for today")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Saved for today")).toBeVisible();
+    await page.getByRole("button",{name:"Delete",exact:true}).click();
+    await page.getByRole("button",{name:"Confirm deletion"}).click();
+    await expect(page.getByRole("button",{name:"Save check-in"})).toBeVisible();
     expect(completionRequests).toHaveLength(1);
     const completed = (await (await page.request.get("/api/profile")).json()).profile;
     expect(Object.fromEntries(Object.entries(completed).filter(([key]) => !["updated_at", "onboarding_completed_at"].includes(key)))).toEqual({
@@ -177,7 +188,8 @@ test("an in-flight autosave arriving after completion is denied truthfully and c
     await expect(page.getByLabel("Display name", { exact: true })).toHaveValue(validProfile.display_name);
     await page.getByLabel("Display name", { exact: true }).fill("Completed profile edit");
     await page.getByRole("button", { name: "Save settings", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("Your settings are saved");
+    await expect(page).toHaveURL("/");
+    await expect(page.locator("h1")).toContainText("Completed");
     expect(await (await page.request.get("/api/profile/draft")).json()).toEqual({ draft: null });
   } finally {
     release();
