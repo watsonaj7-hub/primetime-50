@@ -151,3 +151,20 @@ test("Daily check-ins require sign-in and same-origin writes",async({request})=>
     expect((await request.fetch("/api/readiness",{method,headers:{Origin:"https://example.com"}})).status()).toBe(403);
   }
 });
+
+test("password recovery is reachable, rejects direct entry and strips invalid links",async({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  await page.goto("/login");
+  await page.getByRole("link",{name:"Forgot password?"}).click();
+  await expect(page).toHaveURL("/forgot-password");
+  await expect(page.getByRole("button",{name:"Send reset link"})).toBeVisible();
+  await expect(page.getByLabel("Email address")).toHaveAttribute("type","email");
+  for (const path of ["/reset-password","/auth/recover?error=access_denied&error_code=otp_expired","/auth/recover?type=signup&token_hash=invalid&next=//example.org"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL("/forgot-password?error=expired");
+    await expect(page.locator("main [role=alert]")).toContainText("already used");
+    await expect(page.locator('input[type=password]')).toHaveCount(0);
+  }
+  await page.getByRole("link",{name:"Back to sign in"}).click();
+  await expect(page).toHaveURL("/login");
+});
