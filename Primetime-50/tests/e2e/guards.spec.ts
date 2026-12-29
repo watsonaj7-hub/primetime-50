@@ -168,3 +168,24 @@ test("password recovery is reachable, rejects direct entry and strips invalid li
   await page.getByRole("link",{name:"Back to sign in"}).click();
   await expect(page).toHaveURL("/login");
 });
+
+test("mobile builder respects custom days, focus and movement exclusions",async({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  await page.goto("/builder");
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  await button("Dumbbells").click();
+  await page.getByLabel("Hybrid focus").selectOption("Strength");
+  await button("Monday").click();
+  await button("Build my week").click();
+  await expect(page.locator("form [role=alert]")).toContainText("3 different training days");
+  await button("Sunday").click();
+  await page.getByText("Movement preferences",{exact:false}).click();
+  await page.getByLabel("Pushups",{exact:true}).check();
+  await button("Build my week").click();
+  await expect(page.getByLabel("Sunday movement 1")).toBeVisible();
+  await expect(page.getByLabel("Monday movement 1")).toHaveCount(0);
+  await button("Remix").click();
+  await expect(page.locator('select[aria-label*="movement"] option[value="Pushups"]')).toHaveCount(0);
+  await expect(page.getByText("Strength · 45 min")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
