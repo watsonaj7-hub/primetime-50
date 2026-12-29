@@ -1,7 +1,7 @@
 import { it, expect, vi, beforeEach } from "vitest";
 import { historyRecord, personalRecord } from "./history-fixture";
 import { bestLoads, personalSchema, sameEntries } from "@/lib/session";
-import { storeSession } from "@/app/session/actions";
+import { checkpointSession, storeSession } from "@/app/session/actions";
 const fixture = vi.hoisted(() => ({
   calls: [] as string[],
   revision: 0,
@@ -94,4 +94,31 @@ it("reconciles a lost save response and never completes twice", async () => {
   expect(
     fixture.calls.filter((n) => n === "complete_workout_record"),
   ).toHaveLength(1);
+});
+
+it("checks each draft revision before completion and reconciles lost replies", async () => {
+  const partial = { ...input, sets: [input.sets[1]] };
+  expect(await checkpointSession("B", partial, 0)).toBe(false);
+  expect(await checkpointSession("A", partial, -1)).toBe(false);
+  expect(fixture.calls).toEqual([]);
+  fixture.fail = true;
+  expect(await checkpointSession("A", partial, 0)).toBe(false);
+  fixture.fail = false;
+  expect(await checkpointSession("A", partial, 0)).toBe(true);
+  expect(fixture.revision).toBe(1);
+  expect(await checkpointSession("A", input, 0)).toBe(false);
+  expect(
+    await checkpointSession("A", { ...input, sets: [input.sets[0]] }, 1),
+  ).toBe(false);
+  expect(await checkpointSession("A", input, 1)).toBe(true);
+  expect(fixture.completed).toBe(false);
+  expect(fixture.revision).toBe(2);
+  const corrected = {
+    ...input,
+    sets: input.sets.map((s) => ({ ...s, weight: 20 })),
+  };
+  expect(await checkpointSession("A", corrected, 2)).toBe(true);
+  expect(await storeSession("A", corrected)).toBe(true);
+  expect(await checkpointSession("A", input, 3)).toBe(false);
+  expect(fixture.completed).toBe(true);
 });

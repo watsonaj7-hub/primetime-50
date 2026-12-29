@@ -1,6 +1,6 @@
 "use client";
 import { draftExample } from "@/lib/draft-examples";
-import { PersonalSession } from "@/components/personal-session";
+import { PlannedSession } from "@/components/planned-session";
 import { prepareLog } from "@/app/builder/actions";
 import type { comparison } from "@/lib/session";
 import Link from "next/link";
@@ -237,7 +237,7 @@ export function WeeklyBuilder({
   }
   if (active)
     return (
-      <PersonalSession
+      <PlannedSession
         owner={owner}
         history={active.history?.best ?? null}
         previous={active.history?.previous}

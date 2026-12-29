@@ -1,7 +1,4 @@
 "use client";
-import { sampleTarget, draftExample } from "@/lib/draft-examples";
-import type { Slot } from "@/lib/weekly-plan";
-import type { comparison } from "@/lib/session";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,58 +16,15 @@ const blank = { count: "", targetReps: "", targetKg: "" };
 export function PersonalSession({
   owner,
   history,
-  plan,
-  previous,
-  onBack,
 }: {
   owner?: string;
-  plan?: { day: string; slots: Slot[] };
-  previous?: ReturnType<typeof comparison>["previous"];
-  onBack?: () => void;
   history: { name: string; reps: number; kg: number }[] | null;
 }) {
-  const items =
-    plan?.slots.map((slot) => ({
-      ...sampleTarget(slot),
-      name: slot.move.name,
-      example: draftExample(slot),
-    })) ?? [];
-  const [name, choose] = useState(items[0]?.name ?? "");
-  const current = items.find((item) => item.name === name);
-  const [rounds, setRounds] = useState<Record<string, number>>({});
-  const timedRows = Object.entries(rounds).filter(([, n]) => n > 0);
-  const timedCount = timedRows.reduce((total, [, n]) => total + n, 0);
-  const [goals, setGoals] = useState<Record<string, typeof blank>>(() =>
-    Object.fromEntries(
-      items.map((item) => [
-        item.name,
-        {
-          count: String(item.count),
-          targetReps: String(item.reps),
-          targetKg: "",
-        },
-      ]),
-    ),
-  );
+  const [name, choose] = useState("");
+  const [goals, setGoals] = useState<Record<string, typeof blank>>({});
   const goal = goals[name] ?? blank;
   const [sets, setSets] = useState<Entry[]>([]);
-  const [rests, setRests] = useState<Record<string, string>>({});
-  const rest =
-    rests[plan ? name : ""] ??
-    (current && current.count > 1 ? String(current.rest) : "");
-  function selectMove(value: string) {
-    choose(value);
-    setTimer(null);
-  }
-  function countFor(value: string) {
-    return (
-      rounds[value] ?? sets.filter((s) => s.exercise_name === value).length
-    );
-  }
-  function targetFor(value: string) {
-    const n = Number(goals[value]?.count);
-    return Number.isInteger(n) && n >= 1 && n <= 20 ? n : 1;
-  }
+  const [rest, setRest] = useState("");
   const [timer, setTimer] = useState<{ id: string; seconds: number } | null>(
     null,
   );
@@ -79,7 +33,7 @@ export function PersonalSession({
     "idle",
   );
   const [changed, setChanged] = useState(false);
-  const [started, setStarted] = useState(() => (plan ? Date.now() : 0));
+  const [started, setStarted] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     if (!owner) return;
@@ -98,33 +52,20 @@ export function PersonalSession({
     return () => clearInterval(id);
   }, [started, finished, changed]);
   useEffect(() => {
-    if (
-      (!sets.length && !timedCount) ||
-      (status === "saved" && !timedCount) ||
-      changed
-    )
-      return;
+    if (!sets.length || status === "saved" || changed) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [sets, timedCount, status, changed]);
+  }, [sets, status, changed]);
   if (changed)
     return (
       <p role="alert">Your account changed. Reload to start a new session.</p>
     );
   const matches = history?.filter((row) => row.name === name);
   const prior = sets.filter((s) => s.exercise_name === name);
-  const last = previous?.[name];
-  const nextPrevious = last?.find((s) => s.number === prior.length + 1);
-  const completeCount = items.filter(
-    (item) => countFor(item.name) >= targetFor(item.name),
-  ).length;
-  const next = items.find(
-    (item) => item.name !== name && countFor(item.name) < targetFor(item.name),
-  );
   const volume = sets.reduce((n, s) => n + (s.reps ?? 0) * (s.weight ?? 0), 0);
   function log(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,12 +86,7 @@ export function PersonalSession({
     form.reset();
   }
   async function complete() {
-    if (
-      (!sets.length && !timedCount) ||
-      status === "saving" ||
-      status === "saved"
-    )
-      return;
+    if (!sets.length || status === "saving" || status === "saved") return;
     const record = finished ?? {
       id: crypto.randomUUID(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
@@ -159,7 +95,7 @@ export function PersonalSession({
     if (!finished) setElapsed(Math.floor((Date.now() - started) / 1000));
     finish(record);
     setTimer(null);
-    if (!owner || !sets.length) return;
+    if (!owner) return;
     setStatus("saving");
     try {
       setStatus((await storeSession(owner, record)) ? "saved" : "retry");
@@ -171,14 +107,6 @@ export function PersonalSession({
     "PrimeFit personal session",
     new Date(started).toLocaleString(),
     elapsed + " seconds elapsed",
-    ...(plan ? [plan.day + " · Personal log"] : []),
-    ...timedRows.map(
-      ([movement, n]) =>
-        movement +
-        " · " +
-        n +
-        (n === 1 ? " timed round completed" : " timed rounds completed"),
-    ),
     ...sets.map(
       (s) =>
         s.exercise_name +
@@ -194,31 +122,9 @@ export function PersonalSession({
   ].join("\n");
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      {onBack && (
-        <Button
-          variant="outline"
-          disabled={status === "saving"}
-          onClick={() => {
-            if (
-              ((sets.length && status !== "saved") || timedCount) &&
-              !window.confirm(
-                "Leave this session? Any unsaved sets and timed rounds will be lost.",
-              )
-            )
-              return;
-            onBack();
-          }}
-        >
-          Back to my week
-        </Button>
-      )}
       <section className="rounded-2xl bg-primary p-5 text-primary-foreground">
         <h1 className="text-3xl font-bold">
-          {finished
-            ? "Session summary"
-            : plan
-              ? plan.day + " workout"
-              : "Personal workout"}
+          {finished ? "Session summary" : "Personal workout"}
         </h1>
         <p className="my-2">
           {owner ? (
@@ -253,129 +159,31 @@ export function PersonalSession({
           ))}
         </div>
       </section>
-      {plan && !finished && (
-        <section className="rounded-xl border bg-card p-4 space-y-2">
-          <h2 className="font-bold">
-            {completeCount} of {items.length} exercises complete
-          </h2>
-          <p className="text-sm">
-            Sample targets for review only. Log only what you actually do. Timed
-            rounds are included in downloaded notes only.
-          </p>
-          {items.map((item) => {
-            const n = countFor(item.name),
-              total = targetFor(item.name);
-            return (
-              <button
-                type="button"
-                key={item.name}
-                aria-pressed={name === item.name}
-                className="flex w-full items-center justify-between gap-2 rounded-lg border p-3 text-left aria-pressed:border-primary aria-pressed:bg-muted"
-                onClick={() => selectMove(item.name)}
-              >
-                <span>{item.name}</span>
-                <strong className="shrink-0">
-                  {n >= total ? "✓ " : ""}
-                  {n}/{total}
-                </strong>
-              </button>
-            );
-          })}
-        </section>
-      )}
       {!finished && (
         <section className="rounded-xl border bg-card p-4">
-          {current ? (
-            <>
-              <h2 className="font-bold text-xl">{name}</h2>
-              <p className="my-2 text-sm">Example · {current.example}</p>
-              <div className="flex flex-wrap gap-2 mb-3">
-                {Array.from({ length: targetFor(name) }, (_, i) => (
-                  <span
-                    key={i}
-                    className={
-                      "rounded-md px-2 py-1 text-sm " +
-                      (i < countFor(name)
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted")
-                    }
-                  >
-                    {i < countFor(name) ? "✓ " : ""}
-                    {current.work ? "Round " : "Set "}
-                    {i + 1}
-                  </span>
-                ))}
-              </div>
-              {current.work > 0 && (
-                <>
-                  <TrainingClock
-                    key={name}
-                    initial={[current.work, current.rest, current.count]}
-                  />
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button
-                      disabled={countFor(name) >= current.count}
-                      onClick={() =>
-                        setRounds({ ...rounds, [name]: countFor(name) + 1 })
-                      }
-                    >
-                      Mark round complete
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={!countFor(name)}
-                      onClick={() =>
-                        setRounds({ ...rounds, [name]: countFor(name) - 1 })
-                      }
-                    >
-                      Undo round
-                    </Button>
-                  </div>
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="mb-4 text-sm">
-                Record your own rep-based training. Targets are yours and stay
-                on this page. Timed intervals belong in the{" "}
-                <Link className="underline" href="/library">
-                  library timer
-                </Link>
-                .
-              </p>
-              <label className="font-semibold">
-                Exercise
-                <select
-                  className={field}
-                  value={name}
-                  onChange={(e) => choose(e.target.value)}
-                >
-                  <option value="">Choose a movement</option>
-                  {list.map((m) => (
-                    <option key={m.id}>{m.name}</option>
-                  ))}
-                </select>
-              </label>
-            </>
-          )}
-          {name && !current?.work && (
+          <p className="mb-4 text-sm">
+            Record your own rep-based training. Targets are yours and stay on
+            this page. Timed intervals belong in the{" "}
+            <Link className="underline" href="/library">
+              library timer
+            </Link>
+            .
+          </p>
+          <label className="font-semibold">
+            Exercise
+            <select
+              className={field}
+              value={name}
+              onChange={(e) => choose(e.target.value)}
+            >
+              <option value="">Choose a movement</option>
+              {list.map((m) => (
+                <option key={m.id}>{m.name}</option>
+              ))}
+            </select>
+          </label>
+          {name && (
             <form key={name} onSubmit={log} className="mt-4 space-y-4">
-              {current && owner && matches && (
-                <div className="rounded-lg bg-secondary p-3 text-sm">
-                  <strong>Last personal session · {name}</strong>
-                  {last ? (
-                    last.map((row) => (
-                      <p key={row.number}>
-                        Set {row.number} · {row.reps} reps × {row.kg} kg · RPE{" "}
-                        {row.effort}
-                      </p>
-                    ))
-                  ) : (
-                    <p>No matching sets in recent history.</p>
-                  )}
-                </div>
-              )}
               {owner && !matches && <p>Previous loads could not be checked.</p>}
               {!!matches?.length && (
                 <div className="rounded-lg bg-secondary p-3 text-sm">
@@ -395,16 +203,13 @@ export function PersonalSession({
                             ...goals,
                             [name]: {
                               ...goal,
-                              targetReps: current?.side
-                                ? goal.targetReps
-                                : String(m.reps),
+                              targetReps: String(m.reps),
                               targetKg: String(m.kg),
                             },
                           })
                         }
                       >
-                        Use {m.kg} kg{" "}
-                        {current?.side ? "(load only)" : "× " + m.reps}
+                        Use {m.kg} kg × {m.reps}
                       </Button>
                     ))}
                   </div>
@@ -446,9 +251,7 @@ export function PersonalSession({
                   max={3600}
                   type="number"
                   value={rest}
-                  onChange={(e) =>
-                    setRests({ ...rests, [plan ? name : ""]: e.target.value })
-                  }
+                  onChange={(e) => setRest(e.target.value)}
                 />
               </label>
               {timer && (
@@ -463,28 +266,13 @@ export function PersonalSession({
               {prior.length < 20 && sets.length < 100 ? (
                 <>
                   <h2 className="text-xl font-bold">
-                    {current && prior.length >= targetFor(name)
-                      ? "Target reached · Extra set " + (prior.length + 1)
-                      : "Set " + (prior.length + 1)}
+                    Set {prior.length + 1}
                     {goal.count ? " · Target " + goal.count + " sets" : ""}
                   </h2>
                   {(goal.targetKg || goal.targetReps) && (
                     <p>
-                      Target · {goal.targetReps || "—"} reps
-                      {current?.side ? " per side" : ""} ·{" "}
+                      Target · {goal.targetReps || "—"} reps ·{" "}
                       {goal.targetKg || "—"} kg
-                    </p>
-                  )}
-                  {nextPrevious && (
-                    <p>
-                      Last time at this set · {nextPrevious.reps} reps ×{" "}
-                      {nextPrevious.kg} kg
-                    </p>
-                  )}
-                  {current?.side && (
-                    <p>
-                      Target reps are per side. Enter total reps across both
-                      sides in the log.
                     </p>
                   )}
                   <div className="grid grid-cols-3 gap-2">
@@ -529,26 +317,11 @@ export function PersonalSession({
               )}
             </form>
           )}
-          {current && next && (
-            <Button
-              className="mt-3 w-full"
-              variant="secondary"
-              onClick={() => selectMove(next.name)}
-            >
-              Next exercise · {next.name}
-            </Button>
-          )}
         </section>
       )}
-      {!!(sets.length || timedCount) && (
+      {!!sets.length && (
         <section className="space-y-3 rounded-xl border bg-card p-4">
           <h2 className="text-xl font-bold">Recorded sets</h2>
-          {timedRows.map(([movement, n]) => (
-            <p key={movement}>
-              {movement} · {n} timed {n === 1 ? "round" : "rounds"} completed
-              (download only)
-            </p>
-          ))}
           <ol className="divide-y">
             {sets.map((s) => (
               <li key={s.id} className="py-2">
@@ -558,15 +331,6 @@ export function PersonalSession({
                 <p>
                   {s.reps} reps · {s.weight} kg · RPE {s.rpe}
                 </p>
-                {previous?.[s.exercise_name]
-                  ?.filter((row) => row.number === s.set_number)
-                  .map((row) => (
-                    <p key={row.number} className="text-sm">
-                      Last session · {row.reps} reps × {row.kg} kg · Change{" "}
-                      {Number(((s.weight ?? 0) - (row.kg ?? 0)).toFixed(2))} kg,{" "}
-                      {(s.reps ?? 0) - (row.reps ?? 0)} reps
-                    </p>
-                  ))}
                 {history
                   ?.filter(
                     (b) => b.name === s.exercise_name && b.reps === s.reps,
@@ -583,10 +347,8 @@ export function PersonalSession({
           {!finished && (
             <div className="flex flex-wrap gap-2">
               <Button
-                disabled={!sets.length}
                 variant="outline"
                 onClick={() => {
-                  if (plan) selectMove(sets[sets.length - 1].exercise_name);
                   setSets(sets.slice(0, -1));
                   setTimer(null);
                 }}
@@ -597,17 +359,15 @@ export function PersonalSession({
             </div>
           )}
           <p role="status">
-            {!sets.length
-              ? "Timed rounds are download only."
-              : status === "saving"
-                ? "Saving…"
-                : status === "saved"
-                  ? "Saved to workout history."
-                  : status === "retry"
-                    ? "Save not confirmed. Keep this page open and retry."
-                    : finished
-                      ? "Guest record only. Download to keep a copy."
-                      : "Unsaved until you finish."}
+            {status === "saving"
+              ? "Saving…"
+              : status === "saved"
+                ? "Saved to workout history."
+                : status === "retry"
+                  ? "Save not confirmed. Keep this page open and retry."
+                  : finished
+                    ? "Guest record only. Download to keep a copy."
+                    : "Unsaved until you finish."}
           </p>
           {status === "retry" && <Button onClick={complete}>Retry save</Button>}
           {status === "saved" && (
