@@ -1,11 +1,13 @@
 // Local source/component checks only. No browser or connected database claim.
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TodayWorkout } from "@/components/today-workout";
 import { WorkoutView } from "@/components/workout/workout-experience";
 import { WorkoutController, draftsFor, type Availability } from "@/lib/client/workout";
 import { testRecord } from "./workout-fixture";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 
 it("never renders the fixed demo prescription as today's available training", () => {
   const html = renderToStaticMarkup(createElement(TodayWorkout));

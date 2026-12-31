@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { readNotes, saveNotes } from "@/app/session/notes";
 import type { RecoveryNote } from "@/lib/db/database.types";
@@ -31,6 +32,7 @@ export function PreviousNote({ notes, name }: { notes?: RecoveryNote[] | null; n
 export function Recovery({ summary, owner, session, names, reopen=false, onDirty }: {
   summary:string; owner?:string; session:string; names:string[]; reopen?:boolean; onDirty?:(dirty:boolean)=>void;
 }) {
+  const router = useRouter();
   const exercises = [...new Set(names)];
   const [feel, setFeel] = useState("");
   const [note, setNote] = useState("");
@@ -64,8 +66,13 @@ export function Recovery({ summary, owner, session, names, reopen=false, onDirty
     if(!owner||!filled||state==="saving")return;
     setState("saving");
     const ok=await saveNotes(owner,payload).catch(()=>false);
-    if(ok)setDirty(false);
-    setState(ok?"saved":"failed");
+    if (!ok) {
+      setState("failed");
+      return;
+    }
+    setDirty(false);
+    setState("saved");
+    router.replace("/");
   }
   function download() {
     const lines = [summary,"Recovery check-in: "+(feel||"Skipped"),note,
@@ -94,7 +101,7 @@ export function Recovery({ summary, owner, session, names, reopen=false, onDirty
         <textarea className="mt-1 block w-full rounded-lg border bg-background p-3 font-normal" maxLength={600} value={note}
           onChange={e=>{change();setNote(e.target.value)}}/>
       </label>
-      <p className="text-sm">{owner?"Your session note and recovery rating will appear with each exercise you logged.":"Guest notes are download only. Sign in before your next workout to save notes."}</p>
+      <p className="text-sm">{owner?"Your session note and recovery rating will appear with each exercise you logged. Saving returns you to Home. Download a copy first if you want one.":"Guest notes are download only. Sign in before your next workout to save notes."}</p>
       {exercises.map(name=><label key={name} className="block text-sm font-semibold">{name} · optional note
         <textarea rows={2} maxLength={600} className="mt-1 block w-full rounded-lg border bg-background p-2 text-base font-normal" value={specific[name]??""}
           onChange={e=>{change();setSpecific({...specific,[name]:e.target.value})}}/>
