@@ -2,8 +2,16 @@ import moves from "./movements.json";
 
 export const modes = ["Strength", "Functional", "HIIT", "Hybrid"] as const;
 export type Mode = (typeof modes)[number];
-type Style = Exclude<Mode, "Hybrid">;
+export type Style = Exclude<Mode, "Hybrid">;
+export const levels = ["beginner", "intermediate", "expert"] as const;
+export type Level = (typeof levels)[number];
+export const focuses = ["Balanced", "Strength", "Functional", "HIIT"] as const;
+export type Focus = (typeof focuses)[number];
 export type Preferences = {
+  level?: Level;
+  focus?: Focus;
+  schedule?: string[];
+  exclude?: string[];
   mode: Mode;
   minutes: number;
   days: number;
@@ -74,9 +82,22 @@ export const options = [
 export function profileGear(raw: string[]) {
   return options.filter((item) => raw.some((key) => labels[key] === item));
 }
-export function eligible(gear: string[]) {
-  return moves.filter((m) =>
-    requirements(m).every((item) => gear.includes(item)),
+export function spacedDays(count: number) {
+  return Array.from(
+    { length: count },
+    (_, i) => weekdays[Math.floor((i * 7) / count)],
+  );
+}
+export function eligible(
+  gear: string[],
+  level: Level = "expert",
+  exclude: string[] = [],
+) {
+  return moves.filter(
+    (m) =>
+      !exclude.includes(m.id) &&
+      levels.slice(0, levels.indexOf(level) + 1).some((l) => l === m.level) &&
+      requirements(m).every((item) => gear.includes(item)),
   );
 }
 
@@ -93,15 +114,22 @@ export function buildWeek(p: Preferences, variant = 0) {
     !modes.includes(p.mode)
   )
     throw Error("Choose 10–120 whole minutes and 1–7 days.");
-  const pool = eligible(p.gear);
+  const schedule = p.schedule ?? spacedDays(p.days);
+  const selectedDays = weekdays.filter((d) => schedule.includes(d));
+  if (schedule.length !== p.days || selectedDays.length !== p.days)
+    throw Error("Choose exactly " + p.days + " different training days.");
+  const pool = eligible(p.gear, p.level, p.exclude);
   const styles: Style[] =
     p.mode === "Hybrid" ? ["Strength", "Functional", "HIIT"] : [p.mode];
+  const focus = p.mode === "Hybrid" ? (p.focus ?? "Balanced") : "Balanced";
+  if (focus !== "Balanced")
+    styles.sort((a, b) => Number(b === focus) - Number(a === focus));
   const missing = styles.filter((s) => !pool.some((m) => m.styles.includes(s)));
   if (missing.length)
     throw Error(
       "No " +
         missing.join(" or ") +
-        " matches. Add equipment or choose another mode.",
+        " matches. Check your filters, equipment or training style.",
     );
   const uses = new Map<string, number>();
   return Array.from({ length: p.days }, (_, day) => {
@@ -148,16 +176,34 @@ export function buildWeek(p: Preferences, variant = 0) {
       chosen.push(fresh ?? matches[0]);
       tags.push(tag);
     }
+    // Split the time budget by style first so a style with more
+    // equipment options cannot crowd out the selected focus.
+    const weights = styles.map((tag) => (tag === focus ? 2 : 1));
+    const total = weights.reduce<number>((sum, w) => sum + w, 0);
+    const amounts = weights.map((w) => (p.minutes * w) / total);
+    const budgets = amounts.map(Math.floor);
+    const order = amounts
+      .map((n, i) => ({ i, fraction: n - Math.floor(n) }))
+      .sort((a, b) => b.fraction - a.fraction);
+    for (const { i } of order.slice(
+      0,
+      p.minutes - budgets.reduce((a, b) => a + b, 0),
+    ))
+      budgets[i]++;
+    const blocks = tags.map((tag, i) => {
+      const budget = budgets[styles.indexOf(tag)];
+      const count = tags.filter((t) => t === tag).length;
+      const index = tags.slice(0, i).filter((t) => t === tag).length;
+      return Math.floor(budget / count) + Number(index < budget % count);
+    });
     const slots: Slot[] = chosen.map((move, i) => {
       uses.set(move.id, (uses.get(move.id) ?? 0) + 1);
       return {
         move,
         style: tags[i],
-        minutes:
-          Math.floor(p.minutes / chosen.length) +
-          (i < p.minutes % chosen.length ? 1 : 0),
+        minutes: blocks[i],
       };
     });
-    return { day: weekdays[Math.floor((day * 7) / p.days)], slots };
+    return { day: selectedDays[day], slots };
   });
 }

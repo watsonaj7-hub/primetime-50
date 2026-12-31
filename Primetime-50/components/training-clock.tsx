@@ -15,9 +15,9 @@ export function phaseAt(seconds: number, work: number, rest: number, rounds: num
   };
 }
 
-export function TrainingClock({ restSeconds, autoStart = false }: { restSeconds?: number; autoStart?: boolean }) {
+export function TrainingClock({ restSeconds, autoStart = false, initial }: { initial?: number[]; restSeconds?: number; autoStart?: boolean }) {
   const single = restSeconds !== undefined;
-  const [values, setValues] = useState(["", "", ""]);
+  const [values, setValues] = useState(initial?.map(String) ?? ["", "", ""]);
   const [elapsed, setElapsed] = useState(0);
   const [start, setStart] = useState<number | null>(() => autoStart ? Date.now() : null);
   const [paused, setPaused] = useState(false);

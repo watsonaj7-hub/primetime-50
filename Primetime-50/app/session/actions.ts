@@ -9,12 +9,33 @@ import {
 
 // All calls use one authenticated client. On retry, never overwrite a different set list.
 export async function storeSession(owner: string, input: Session) {
+  return persist(owner, input, null);
+}
+
+export async function checkpointSession(
+  owner: string,
+  input: Session,
+  revision: number,
+) {
+  if (!Number.isSafeInteger(revision) || revision < 0) return false;
+  return persist(owner, input, revision);
+}
+
+async function persist(
+  owner: string,
+  input: Session,
+  checkpoint: number | null,
+) {
   try {
     const { user, supabase } = await requireUser();
     if (user.id !== owner) return false;
     const { id, timezone, sets } = personalSchema.parse(input);
     const start = startWorkoutSchema.parse({ id, mode: "personal", timezone });
-    const save = saveWorkoutSchema.parse({ id, expected_revision: 0, sets });
+    const save = saveWorkoutSchema.parse({
+      id,
+      expected_revision: checkpoint ?? 0,
+      sets,
+    });
     const { error } = await supabase.rpc("start_workout_record", {
       payload: start,
     });
@@ -38,6 +59,29 @@ export async function storeSession(owner: string, input: Session) {
       };
     }
     let row = await read();
+    if (checkpoint !== null) {
+      if (row.completed) return false;
+      if (row.revision === checkpoint) {
+        // The RPC upserts by stable set ID. Never drop a previously saved row.
+        if (
+          !row.exercise_set_logs.every((old) =>
+            sets.some((s) => s.id === old.id),
+          )
+        )
+          return false;
+        const saved = await supabase.rpc("save_workout_record", {
+          payload: save,
+        });
+        if (saved.error) return false;
+        row = await read();
+      }
+      // Reconcile a successful write whose response was lost.
+      return (
+        !row.completed &&
+        row.revision === checkpoint + 1 &&
+        sameEntries(sets, row.exercise_set_logs)
+      );
+    }
     if (
       !row.completed &&
       row.revision === 0 &&
