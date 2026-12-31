@@ -1,5 +1,5 @@
 "use client";
-import { Recovery } from "@/components/recovery";
+import { Recovery, PreviousNote, usePreviousNotes } from "@/components/recovery";
 import { TrainingClock } from "@/components/training-clock";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -11,12 +11,13 @@ import { WorkoutController, isDirty, safeStates, type WorkoutState } from "@/lib
 import { Prescription } from "@/components/workout/prescription";
 import { startWorkoutSchema } from "@/lib/validation/workout";
 
-export function WorkoutView({ state, controller, compact = false }: { state: WorkoutState; controller: WorkoutController; compact?: boolean }) {
+export function WorkoutView({ state, controller, compact = false, owner }: { owner?:string; state: WorkoutState; controller: WorkoutController; compact?: boolean }) {
   const feedback = useRef<HTMLDivElement>(null);
   const [chosen, setSelected] = useState("");
   const selected = chosen || (!state.hintUnavailable && state.availability?.workouts.some(w => w.catalogue_version_id === state.selectionHint) ? state.selectionHint! : "");
   useEffect(() => { if (state.error) feedback.current?.focus(); }, [state.error]);
   const r = state.record;
+  const notes = usePreviousNotes(r && !r.completed && !state.signedOut ? owner : undefined);
   const [rest, setRest] = useState<{record:string;exercise:string;revision:number}|null>(null);
   const confirmed = r?.exercise_set_logs.filter(s => s.reps!==null && s.weight!==null && s.rpe!==null).length ?? 0;
   const dirty = isDirty(r, state.drafts);
@@ -56,10 +57,11 @@ export function WorkoutView({ state, controller, compact = false }: { state: Wor
       <Card className="min-w-0"><CardHeader><h2 className="text-2xl font-bold">{r.completed ? "Completed record" : "Record your sets"}</h2><p>Load is always kg. Blank fields stay blank. Enter 0 only when that is the observed value. RPE is from 1 to 10.</p><p className="text-sm [overflow-wrap:anywhere]">Record {r.id} · Revision {r.revision} · Timezone {r.record_timezone}</p>{r.completed_at && <p>Completed at {r.completed_at}</p>}</CardHeader>
         <CardContent className="min-w-0 space-y-4">
           <p role="status">{confirmed} of {r.exercise_set_logs.length} sets with all values saved</p>
-          {r.completed && <Recovery key={r.id} summary={[r.prescription_snapshot.prescription.title,...r.exercise_set_logs.map(s=>s.exercise_name+" #"+s.set_number+" · "+s.reps+" reps · "+s.weight+" kg · RPE "+s.rpe)].join("\n")}/>}
+          {r.completed && <Recovery key={r.id} session={r.id} owner={owner} reopen names={r.exercise_set_logs.map(s=>s.exercise_name)} summary={[r.prescription_snapshot.prescription.title,...r.exercise_set_logs.map(s=>s.exercise_name+" #"+s.set_number+" · "+s.reps+" reps · "+s.weight+" kg · RPE "+s.rpe)].join("\n")}/>}
           <form className="min-w-0 space-y-4" aria-busy={state.busy} noValidate onSubmit={e => { e.preventDefault(); void controller.save(); }}>
             {r.prescription_snapshot.prescription.exercises.map(ex => <fieldset key={ex.exercise_key} disabled={locked || r.completed} className="min-w-0 space-y-3 rounded-[8px] border bg-background p-3">
               <legend className="max-w-full px-1 text-lg font-semibold">{ex.exercise_name}</legend>
+              {!r.completed && <PreviousNote notes={notes} name={ex.exercise_name} />}
               <p>{ex.sets} sets · {ex.reps!==null?ex.reps+" reps":ex.duration_seconds+" seconds"} · {ex.load_guidance}</p>
               {!r.completed && <TrainingClock key={r.id + ex.exercise_key + (rest?.record===r.id?rest.revision:0)} autoStart={rest?.record===r.id && rest.exercise===ex.exercise_key} restSeconds={ex.rest_seconds} />}
               {ex.duration_seconds !== null && <p className="text-sm">The prescription uses seconds. This logger records factual reps, kg and RPE; it does not record duration or convert seconds to reps.</p>}
@@ -123,5 +125,5 @@ export function WorkoutExperience({ userId, compact = false }: { userId?: string
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
   }, [state.record, state.drafts]);
-  return <WorkoutView state={state} controller={controller} compact={compact} />;
+  return <WorkoutView owner={identity.current} state={state} controller={controller} compact={compact} />;
 }

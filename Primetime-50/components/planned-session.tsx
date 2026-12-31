@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Recovery } from "@/components/recovery";
+import { Recovery, PreviousNote, usePreviousNotes } from "@/components/recovery";
 import { checkpointSession, storeSession } from "@/app/session/actions";
 import { createClient } from "@/lib/supabase/browser";
 import { sampleTarget, draftExample } from "@/lib/draft-examples";
@@ -133,12 +133,14 @@ export function PlannedSession({
   const [failed, setFailed] = useState("");
   const [edit, setEdit] = useState("");
   const [changed, setChanged] = useState(false);
+  const notes = usePreviousNotes(owner);
+  const [notesDirty, setNotesDirty] = useState(false);
   const [stop, setStop] = useState(0);
   const [work, setWork] = useState<{ key: string; end: number } | null>(null);
   const [seconds, setSeconds] = useState(0);
   const done = entries.length + timed.length;
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
-  const warn =
+  const warn = notesDirty ||
     (!stop && (done > 0 || !!busy || Object.keys(fields).length > 0)) ||
     (!!stop && (!owner || !!timed.length));
   useEffect(() => {
@@ -314,7 +316,8 @@ export function PlannedSession({
             </p>
           )}
           <p className="whitespace-pre-line rounded-xl border p-4">{summary}</p>
-          <Recovery summary={summary} />
+          <Recovery summary={summary} session={session.id} owner={owner} onDirty={setNotesDirty}
+            names={[...entries.map(s=>s.exercise_name),...groups.filter(g=>g.rows.some(r=>timed.includes(r.id))).map(g=>g.slot.move.name)]} />
         </section>
       ) : (
         <>
@@ -325,6 +328,7 @@ export function PlannedSession({
               ? "Green ticks confirm saved rep sets. Finish to add them to Progress. Timed rounds are download only."
               : "Guest workout · Ticks stay on this page. Download after finishing."}
           </p>
+          {notes === null && <p>Previous notes could not be loaded.</p>}
           {owner && !history && <p>Previous sets could not be loaded.</p>}
           {groups.map(({ slot, key, target, rows }) => {
             const name = slot.move.name;
@@ -361,6 +365,7 @@ export function PlannedSession({
                     />
                   </label>
                 </div>
+                <PreviousNote notes={notes} name={name} />
                 {!validDelay && (
                   <p role="alert">Enter 0–3600 whole seconds for rest.</p>
                 )}
