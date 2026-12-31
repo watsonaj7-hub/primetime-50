@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TrainingClock } from "@/components/training-clock";
-import { Recovery } from "@/components/recovery";
+import { Recovery, PreviousNote, usePreviousNotes } from "@/components/recovery";
 import { storeSession } from "@/app/session/actions";
 import moves from "@/lib/movements.json";
 import { createClient } from "@/lib/supabase/browser";
@@ -20,6 +20,7 @@ export function PersonalSession({
   owner?: string;
   history: { name: string; reps: number; kg: number }[] | null;
 }) {
+  const notes = usePreviousNotes(owner);
   const [name, choose] = useState("");
   const [goals, setGoals] = useState<Record<string, typeof blank>>({});
   const goal = goals[name] ?? blank;
@@ -184,6 +185,8 @@ export function PersonalSession({
           </label>
           {name && (
             <form key={name} onSubmit={log} className="mt-4 space-y-4">
+              {notes === null && <p>Previous notes could not be loaded.</p>}
+              <PreviousNote notes={notes} name={name} />
               {owner && !matches && <p>Previous loads could not be checked.</p>}
               {!!matches?.length && (
                 <div className="rounded-lg bg-secondary p-3 text-sm">
@@ -377,7 +380,7 @@ export function PersonalSession({
           )}
         </section>
       )}
-      {finished && <Recovery summary={summary} />}
+      {finished && <Recovery summary={summary} session={finished.id} owner={owner} names={sets.map(s=>s.exercise_name)} />}
     </div>
   );
 }
