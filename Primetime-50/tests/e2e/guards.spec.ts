@@ -98,14 +98,9 @@ test("mobile builder creates a mixed draft, swaps, downloads and clears stale ch
  const log=page.getByRole("link",{name:/Open workout log/});
  await expect(log).toHaveAttribute("href","/session");
  await expect(log).toHaveAttribute("target","_blank");
- if(process.env.BUILDER_EXAMPLES==="1"){
-   await expect(page.getByText("Example target")).toHaveCount(6);
-   expect(content).toContain("Hammer Curls | Dumbbells | Example: 3 sets × 8 reps");
-   expect(content).toContain("20 sec work + 40 sec recovery");
- }else{
-   await expect(page.getByText("Example target")).toHaveCount(0);
-   expect(content).not.toContain("Example:");
- }
+ await expect(page.getByText("Example target")).toHaveCount(6);
+ expect(content).toContain("Hammer Curls | Dumbbells | Example: 3 sets × 8 reps");
+ expect(content).toContain("20 sec work + 40 sec recovery");
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
  await button("Functional").click();
  await expect(first).toHaveCount(0);
@@ -210,10 +205,6 @@ test("planned mobile workout keeps swapped movements, logs actuals and returns t
  const first=page.getByRole("combobox",{name:"Monday movement 1"});
  await first.selectOption("Hammer_Curls");
  const start=page.locator("#start-0");
- if(process.env.BUILDER_EXAMPLES!=="1"){
-   await expect(start).toHaveCount(0);
-   return;
- }
  await start.click();
  await expect(page.getByRole("heading",{name:"Monday workout"})).toBeVisible();
  const rest=page.getByRole("timer",{name:"Rest remaining"});

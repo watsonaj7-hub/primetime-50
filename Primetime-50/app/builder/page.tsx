@@ -62,10 +62,7 @@ export default async function BuilderPage() {
   return (
     <AppShell showOverview={false}>
       <WeeklyBuilder
-        showExamples={
-          process.env.VERCEL_ENV === "preview" ||
-          (!process.env.VERCEL && process.env.BUILDER_EXAMPLES === "1")
-        }
+        showExamples
         key={JSON.stringify(setup)}
         defaults={setup?.defaults ?? null}
         owner={setup?.owner}
