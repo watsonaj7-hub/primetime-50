@@ -1,6 +1,8 @@
 "use client";
 import { draftExample } from "@/lib/draft-examples";
 import { PlannedSession } from "@/components/planned-session";
+import { saveWeek } from "@/app/builder/week";
+import { packWeek, type SavedWeek } from "@/lib/saved-week";
 import { prepareLog } from "@/app/builder/actions";
 import type { comparison } from "@/lib/session";
 import Link from "next/link";
@@ -76,6 +78,22 @@ export function WeeklyBuilder({
   const [days, setDays] = useState(defaults?.days ?? 3);
   const [gear, setGear] = useState(defaults?.gear ?? ["Bodyweight"]);
   const [week, setWeek] = useState<ReturnType<typeof buildWeek>>([]);
+  const [saved,setSaved]=useState<SavedWeek>();
+  async function swap(next:ReturnType<typeof buildWeek>){
+    if(!owner){setWeek(next);return;}
+    if(!saved||busy)return;
+    const ticket=++request.current;
+    setBusy(true);
+    setStartError("");
+    try {
+      const result=await saveWeek(owner,packWeek(next),saved.id);
+      if(ticket!==request.current)return;
+      setSaved({...result,sessions:next});
+      setWeek(next);
+    }catch{
+      if(ticket===request.current)setStartError("Swap not confirmed. Check your saved week in Train.");
+    }finally{if(ticket===request.current)setBusy(false);}
+  }
   const [active, setActive] = useState<{
     index: number;
     history: ReturnType<typeof comparison> | null;
@@ -87,7 +105,7 @@ export function WeeklyBuilder({
     setStartError("");
     try {
       const result = owner
-        ? await prepareLog(owner, dayKey(new Date()))
+        ? await prepareLog(owner, dayKey(new Date()), saved?.id,week[index].day)
         : { history: null, error: undefined };
       if (ticket !== request.current) return;
       if (result.error) {
@@ -126,6 +144,7 @@ export function WeeklyBuilder({
     setStartError("");
     setCheckIn("");
     setWeek([]);
+    setSaved(undefined);
     setError("");
     setVariant(0);
   }
@@ -179,6 +198,10 @@ export function WeeklyBuilder({
                 ". Adjust your draft as needed."
             : "No check-in today. You can add one on Home.",
         );
+        const result=await saveWeek(owner,packWeek(next)).catch(()=>null);
+        if(ticket!==request.current)return;
+        if(!result)throw Error("Week could not be saved. Check Train or try again.");
+        setSaved({...result,sessions:next});
       }
       setWeek(next);
       setVariant(variant + 1);
@@ -242,6 +265,8 @@ export function WeeklyBuilder({
         history={active.history?.best ?? null}
         previous={active.history?.previous}
         plan={week[active.index]}
+        savedWeek={saved}
+        onCompleted={setSaved}
         onBack={() => {
           setActive(null);
           requestAnimationFrame(() =>
@@ -555,6 +580,7 @@ export function WeeklyBuilder({
               {error}
             </p>
           )}
+          {owner && <p className="text-sm">Building or remixing replaces your active week in Train. Your workout history stays saved.</p>}
           <Button type="submit" disabled={busy} className="w-full" size="lg">
             {busy
               ? "Building…"
@@ -645,8 +671,7 @@ export function WeeklyBuilder({
                   </p>
                 )}
                 <p className="my-3 text-sm">
-                  Download before leaving. Changing your preferences clears this
-                  draft.
+                  {owner ? <>Saved to your account · <Link className="underline" href="/workout">View my week in Train</Link></> : "Download before leaving. Changing your preferences clears this draft."}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button disabled={busy} onClick={download}>
@@ -678,10 +703,10 @@ export function WeeklyBuilder({
                   <Button
                     id={"start-" + di}
                     className="mt-3 w-full"
-                    disabled={busy}
+                    disabled={busy || saved?.completed.includes(day)}
                     onClick={() => begin(di)}
                   >
-                    {di === today
+                    {saved?.completed.includes(day) ? "✓ Completed" : di === today
                       ? "Start today’s workout"
                       : "Start " + day + "’s workout"}
                   </Button>
@@ -713,13 +738,13 @@ export function WeeklyBuilder({
                       className={input}
                       aria-label={day + " movement " + (si + 1)}
                       value={slot.move.id}
-                      disabled={busy || choices.length < 2}
+                      disabled={busy || saved?.completed.includes(day) || choices.length < 2}
                       onChange={(e) => {
                         const move = choices.find(
                           (m) => m.id === e.target.value,
                         );
                         if (move)
-                          setWeek(
+                          void swap(
                             week.map((session, d) =>
                               d !== di
                                 ? session

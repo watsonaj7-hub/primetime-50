@@ -7,11 +7,17 @@ import { fromProfile } from "@/lib/plan-preferences";
 import { decodeHistory } from "@/lib/history/records";
 import { comparison } from "@/lib/session";
 import { answers } from "@/lib/dashboard";
+import { loadWeek } from "./week";
 import { z } from "zod";
 
-export async function prepareLog(owner: string, day: string) {
+export async function prepareLog(owner: string, day: string, plan?:string, weekday?:string) {
   const { user, supabase } = await requireUser();
   if (user.id !== owner) throw Error("Account changed");
+  if(plan && weekday){
+    const current=await loadWeek(owner);
+    if(!current || current.id!==plan || current.completed.includes(weekday) || !current.sessions.some(s=>s.day===weekday))
+      return {error:"This plan changed. Open Train to view your current week."} as const;
+  }
   const profile = await readProfile();
   if (!profile || !fromProfile(profile))
     return {

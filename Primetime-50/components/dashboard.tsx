@@ -1,5 +1,6 @@
 "use client";
 import { useState,useEffect } from "react";
+import {dayLink,nextDay,type SavedWeek} from "@/lib/saved-week";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, CalendarDays, BookOpen, HeartPulse, ChartNoAxesColumn, Utensils, UserRound, Timer, Dumbbell, Check, Play, Sparkles } from "lucide-react";
 import { dayKey, weekSummary, type Activity } from "@/lib/dashboard";
@@ -12,7 +13,7 @@ const actions=[
   ["/workout","Reviewed workouts",Dumbbell],["/coach","Coach",Sparkles]
 ] as const;
 
-export function Dashboard({owner,profile,activity}:{owner?:string;profile:Profile|null|undefined;activity:Activity[]|null}) {
+export function Dashboard({owner,profile,activity,plan}:{plan?:SavedWeek|null;owner?:string;profile:Profile|null|undefined;activity:Activity[]|null}) {
   const [now,setNow]=useState<Date|null>(null);
   useEffect(()=>{
     const tick=()=>setNow(new Date());
@@ -23,6 +24,7 @@ export function Dashboard({owner,profile,activity}:{owner?:string;profile:Profil
   },[]);
   const day=now&&dayKey(now);
   const week=now&&activity&&weekSummary(now,activity);
+  const next=plan&&nextDay(plan);
   const greeting=now?now.getHours()<12?"Good morning":now.getHours()<18?"Good afternoon":"Good evening":"Welcome";
   const target=profile?.days;
   const pct=week&&target?Math.min(100,Math.round(100*week.active.size/target)):0;
@@ -36,6 +38,15 @@ export function Dashboard({owner,profile,activity}:{owner?:string;profile:Profil
     </div>
     <div className="dash-grid">
       <section className="training-hero">
+        {plan ? <>
+          <p className="kicker"><span/>My weekly plan · {plan.completed.length}/{plan.sessions.length} complete</p>
+          <h2>{next?next.day:"Week complete"}</h2>
+          {next&&<p>{next.slots.length} exercises · {next.slots.reduce((sum,s)=>sum+s.minutes,0)} min</p>}
+          <div className="flex flex-wrap items-center gap-4">
+            <Link className="start" href={next?dayLink(plan.id,next.day):"/builder"}><Play size={16}/>{next?"Start next workout":"Build another week"}</Link>
+            <Link href="/workout" className="font-bold underline">View my week</Link>
+          </div>
+        </> : <>
         <p className="kicker"><span/>Today’s training</p>
         <h2>{profile?"Personal":"Your next"}<br/>workout</h2>
         <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
@@ -45,6 +56,7 @@ export function Dashboard({owner,profile,activity}:{owner?:string;profile:Profil
           <Link className="start" href="/session"><Play size={16} fill="currentColor"/>Start workout</Link>
           <Link href="/builder" className="flex items-center gap-2 py-2 text-sm font-bold">Build a plan <ArrowRight size={16}/></Link>
         </div>
+        {owner && plan===undefined && <p>Weekly plan unavailable. Try refreshing.</p>}</>}
       </section>
       <section className="panel weekly">
         <h2><ChartNoAxesColumn/>This week</h2>
@@ -64,7 +76,7 @@ export function Dashboard({owner,profile,activity}:{owner?:string;profile:Profil
         </>}
       </section>
       <section className="panel shortcuts"><h2><ArrowUpRight/>Quick actions</h2>
-        <div>{actions.map(([url,label,Icon])=><Link href={url} key={url}><Icon size={21}/>{label}<ArrowUpRight size={17}/></Link>)}</div>
+        <div>{actions.map(([url,label,Icon])=><Link href={plan&&url==="/builder"?"/workout":url} key={url}><Icon size={21}/>{plan&&url==="/builder"?"My weekly plan":label}<ArrowUpRight size={17}/></Link>)}</div>
       </section>
       {owner&&day?<CheckIn key={day} day={day} owner={owner}/>:<section className="panel"><h2><HeartPulse/>Daily check-in</h2>
         <p className="text-muted-foreground">Record sleep, energy, soreness and discomfort before your session.</p>
