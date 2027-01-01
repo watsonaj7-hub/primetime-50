@@ -70,12 +70,12 @@ function Chart({points}:{points:ReturnType<typeof exerciseStats>["points"]}){
         {n===1?<ChevronRight/>:<ChevronLeft/>}
       </button>)}</div>
     </div>
-    <div className="my-6 flex gap-3" aria-hidden>
-      <div className="flex h-40 flex-col justify-between text-right text-xs tabular-nums text-zinc-400">
+    <div className="my-6 flex gap-3">
+      <div aria-hidden="true" className="flex h-40 flex-col justify-between text-right text-xs tabular-nums text-zinc-400">
         <span>{format(top)}</span><span>{format(top/2)}</span><span>0</span>
       </div>
       <div className="relative mr-2 mt-2 h-36 min-w-0 flex-1">
-        <svg className="h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <svg aria-hidden="true" className="h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
           <defs><linearGradient id="load-fill" x1="0" x2="0" y1="0" y2="1">
             <stop stopColor="#a3e635" stopOpacity=".35"/><stop offset="1" stopColor="#a3e635" stopOpacity=".02"/>
           </linearGradient></defs>
