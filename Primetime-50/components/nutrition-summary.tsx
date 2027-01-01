@@ -5,18 +5,24 @@ import { Utensils, ArrowUpRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/browser";
 import { goals, keys, labels, units, recipe, summary, type Goals, type Recipe } from "@/lib/nutrition/food";
 import { decodeDay, type NutritionDay } from "@/lib/nutrition/records";
+import { MacroPlanner } from "./macro-planner";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
 export function useCards(owner?: string, home = false) {
-  const [cards, setCards] = useState<{ owner: string; targets: Goals; items: Record<string, Recipe> }>();
+  const [cards, setCards] = useState<{
+    owner: string;
+    targets: Goals;
+    basis?: string | null;
+    items: Record<string, Recipe>;
+  }>();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!owner) return;
     let active = true;
     async function load() {
-      const query = createClient().from("nutrition_cards").select("slot,details").eq("user_id", owner!);
+      const query = createClient().from("nutrition_cards").select("slot,details,basis").eq("user_id", owner!);
       const { data, error } = await (home ? query.eq("slot", "goals") : query);
       if (!active) return;
       if (error || !data) throw Error();
@@ -26,7 +32,7 @@ export function useCards(owner?: string, home = false) {
         if (row.slot === "goals") targets = goals.parse(row.details);
         else items[row.slot] = recipe.parse(row.details);
       }
-      setCards({ owner: owner!, targets, items });
+      setCards({ owner: owner!, targets, items, basis: data.find((r) => r.slot === "goals")?.basis });
       setError("");
     }
     void load().catch(() => {
@@ -36,7 +42,7 @@ export function useCards(owner?: string, home = false) {
       active = false;
     };
   }, [owner, home]);
-  async function save(slot: string, value?: Goals | Recipe) {
+  async function save(slot: string, value?: Goals | Recipe, basis: string | null = null) {
     if (!owner || !cards || busy || owner !== cards.owner) return false;
     setBusy(true);
     setError("");
@@ -44,11 +50,11 @@ export function useCards(owner?: string, home = false) {
       const client = createClient();
       const q = client.from("nutrition_cards");
       const { error } = await (value
-        ? q.upsert({ user_id: owner, slot, details: value }).select("slot").single()
+        ? q.upsert({ user_id: owner, slot, basis, details: value }).select("slot").single()
         : q.delete().eq("user_id", owner).eq("slot", slot).select("slot").single());
       if (error) throw Error();
       const items = { ...cards.items };
-      if (slot === "goals") setCards({ ...cards, targets: goals.parse(value) });
+      if (slot === "goals") setCards({ ...cards, basis, targets: goals.parse(value) });
       else {
         if (value) items[slot] = recipe.parse(value);
         else delete items[slot];
@@ -145,6 +151,7 @@ export function Daily({
   );
 }
 export function GoalEditor({ library }: { library: Cards }) {
+  const [preset, setPreset] = useState<Goals>();
   const [open, setOpen] = useState(false),
     [note, setNote] = useState("");
   const { cards, busy, save } = library;
@@ -169,7 +176,8 @@ export function GoalEditor({ library }: { library: Cards }) {
       }}
     >
       <p className="text-sm sm:col-span-2">
-        Set your own daily goals. Leave any field blank to remove its goal. Changes apply across all days.
+        {preset ? "Review the suggested daily goals." : "Set your own daily goals."} Leave any field blank to
+        remove its goal. Changes apply across all days.
       </p>
       {keys.map((k) => (
         <label key={k}>
@@ -180,7 +188,7 @@ export function GoalEditor({ library }: { library: Cards }) {
             step={units[k] === "g" ? 0.1 : 1}
             min={units[k] === "g" ? 0.1 : 1}
             max={100000}
-            defaultValue={cards.targets[k]}
+            defaultValue={(preset ?? cards.targets)[k]}
           />
         </label>
       ))}
@@ -193,10 +201,20 @@ export function GoalEditor({ library }: { library: Cards }) {
       <p role="status">{note}</p>
     </form>
   ) : (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap gap-3 items-center">
+      <MacroPlanner
+        key={cards.owner}
+        library={library}
+        customise={(g) => {
+          setPreset(g);
+          setNote("");
+          setOpen(true);
+        }}
+      />
       <Button
         variant="outline"
         onClick={() => {
+          setPreset(undefined);
           setOpen(true);
           setNote("");
         }}

@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth/require-user";
 import { profileSchema, type SavedProfile } from "@/lib/validation/profile";
 import { AppError } from "@/lib/http/errors";
 
-const fields = "display_name,date_of_birth,sex,unit_system,height_cm,weight_kg,waist_cm,fitness_level,primary_goal,secondary_goal,training_days_per_week,preferred_session_minutes,training_location,updated_at,onboarding_completed_at";
+const fields = "display_name,date_of_birth,sex,unit_system,height_cm,weight_kg,waist_cm,fitness_level,primary_goal,daily_activity,secondary_goal,training_days_per_week,preferred_session_minutes,training_location,updated_at,onboarding_completed_at";
 
 export async function readProfile(): Promise<SavedProfile | null> {
   const { supabase, user } = await requireUser();

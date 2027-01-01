@@ -1,4 +1,5 @@
 "use client";
+import { NutritionWeek } from "./macro-planner";
 import { Daily, GoalEditor, useCards } from "./nutrition-summary";
 import { MealBuilder } from "./meal-builder";
 import { nutritionQuery } from "@/lib/validation/nutrition";
@@ -22,6 +23,7 @@ export function NutritionView({
   state: NutritionState;
   controller: NutritionController;
 }) {
+  const [weekly, setWeekly] = useState(false);
   const [day, setDay] = useState(s.day),
     [zone, setZone] = useState(s.timezone);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -52,13 +54,31 @@ export function NutritionView({
           <p className="text-muted-foreground">Track your meals and water against your own daily goals.</p>
         </CardHeader>
         <CardContent className="space-y-4" aria-busy={s.busy}>
+          {owner && s.status !== "signedOut" && (
+            <div className="flex gap-2">
+              <Button
+                variant={!weekly ? "secondary" : "ghost"}
+                aria-pressed={!weekly}
+                onClick={() => setWeekly(false)}
+              >
+                Daily
+              </Button>
+              <Button
+                variant={weekly ? "secondary" : "ghost"}
+                aria-pressed={weekly}
+                onClick={() => setWeekly(true)}
+              >
+                Weekly
+              </Button>
+            </div>
+          )}
           {nutritionQuery.safeParse({ day: s.day, timezone: s.timezone }).success && (
             <div className="flex items-center justify-between gap-2">
               <Button
                 variant="outline"
-                disabled={locked || s.day === "1900-01-01"}
-                aria-label="Previous day"
-                onClick={() => void c.load(shiftDate(s.day, -1), s.timezone)}
+                disabled={locked || s.day <= (weekly ? "1900-01-07" : "1900-01-01")}
+                aria-label={weekly ? "Previous week" : "Previous day"}
+                onClick={() => void c.load(shiftDate(s.day, weekly ? -7 : -1), s.timezone)}
               >
                 ←
               </Button>
@@ -72,9 +92,9 @@ export function NutritionView({
               </button>
               <Button
                 variant="outline"
-                disabled={locked || s.day === "2100-12-31"}
-                aria-label="Next day"
-                onClick={() => void c.load(shiftDate(s.day, 1), s.timezone)}
+                disabled={locked || s.day >= (weekly ? "2100-12-25" : "2100-12-31")}
+                aria-label={weekly ? "Next week" : "Next day"}
+                onClick={() => void c.load(shiftDate(s.day, weekly ? 7 : 1), s.timezone)}
               >
                 →
               </Button>
@@ -167,7 +187,18 @@ export function NutritionView({
               saved entries before entering anything again.
             </p>
           )}
-          {s.saved && <Daily day={s.saved} targets={library.cards?.targets} />}
+          {s.saved &&
+            (weekly && owner ? (
+              <NutritionWeek
+                key={owner + s.day + s.timezone}
+                owner={owner}
+                day={s.day}
+                zone={s.timezone}
+                targets={library.cards?.targets ?? {}}
+              />
+            ) : (
+              <Daily day={s.saved} targets={library.cards?.targets} />
+            ))}
           {library.error && <p role="alert">{library.error}</p>}
           <GoalEditor library={library} />
         </CardContent>
@@ -175,7 +206,7 @@ export function NutritionView({
       {s.status !== "signedOut" && (
         <Card>
           <CardHeader>
-            <h2 className="text-2xl font-bold">Meal and water entries</h2>
+            <h2 className="text-2xl font-bold">Meal and water entries{weekly ? " · " + s.day : ""}</h2>
             <p className="text-muted-foreground">
               Search for a food or enter a meal manually. Missing values stay unrecorded.
             </p>
