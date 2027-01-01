@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { nutritionId,nutritionMutation,nutritionQuery,type NutritionMutation,type NutritionEntry } from "@/lib/validation/nutrition";
 import { decodeDay,proteinTenths,waterMl,type NutritionDay } from "@/lib/nutrition/records";
-export type NutritionDraft={ id:string; kind:"meal"|"water"; description:string; amount:string; logged_on:string; timezone:string; revision:number; existing:boolean };
+export type NutritionDraft={meal_slot?:string;kcal?:string;carbs?:string;fat?:string; id:string; kind:"meal"|"water"; description:string; amount:string; logged_on:string; timezone:string; revision:number; existing:boolean };
 export type NutritionState={ status:"loading"|"ready"|"error"|"signedOut"; busy:boolean; delayed:boolean; day:string; timezone:string; saved:NutritionDay|null; draft:NutritionDraft|null; pending:NutritionMutation|null; acknowledged:boolean; error:string; message:string };
 const initial=():NutritionState=>({status:"loading",busy:false,delayed:false,day:"",timezone:"",saved:null,draft:null,pending:null,acknowledged:false,error:"",message:"Loading saved nutrition entries…"});
 class RequestError extends Error {constructor(public status:number,message:string){super(message);}}
@@ -48,9 +48,9 @@ export class NutritionController {
  open(id:string){
   if(!this.active||this.state.busy||this.state.pending||this.state.draft)return;
   const e=this.state.saved?.entries.find(e=>e.id===id);if(!e)return;
-  this.update({draft:{id:e.id,kind:e.kind,description:e.description??"",amount:e.kind==="meal"?String(e.protein_tenths/10):String(e.water_ml),logged_on:e.logged_on,timezone:e.timezone,revision:e.revision,existing:true},error:"",message:"Editing an entry. Changes are unsaved."});
+  this.update({draft:{...(e.kind==="meal"?{meal_slot:e.meal_slot,kcal:e.kcal?.toString(),carbs:e.carb_tenths==null?"":String(e.carb_tenths/10),fat:e.fat_tenths==null?"":String(e.fat_tenths/10)}:{}),id:e.id,kind:e.kind,description:e.description??"",amount:e.kind==="meal"?String(e.protein_tenths/10):String(e.water_ml),logged_on:e.logged_on,timezone:e.timezone,revision:e.revision,existing:true},error:"",message:"Editing an entry. Changes are unsaved."});
  }
- edit(field:"description"|"amount"|"logged_on"|"timezone",value:string){if(this.active&&!this.state.busy&&!this.state.pending&&this.state.draft)this.update({draft:{...this.state.draft,[field]:value},error:""});}
+ edit(field:"meal_slot"|"kcal"|"carbs"|"fat"|"description"|"amount"|"logged_on"|"timezone",value:string){if(this.active&&!this.state.busy&&!this.state.pending&&this.state.draft)this.update({draft:{...this.state.draft,[field]:value},error:""});}
  cancel(){if(this.active&&!this.state.busy&&!this.state.pending)this.update({draft:null,error:"",message:"Unsaved changes discarded."});}
  private async send(epoch:number,payload:NutritionMutation){
   // Set before issuing any effect. Every ambiguous retry retains these exact bytes/IDs.
@@ -82,7 +82,11 @@ export class NutritionController {
   const epoch=this.epoch;
   await this.run(epoch,async()=>{
    const d=this.state.draft!;
-   const entry:NutritionEntry=d.kind==="meal"?{id:d.id,kind:d.kind,logged_on:d.logged_on,timezone:d.timezone,revision:d.revision,description:d.description.trim(),protein_tenths:proteinTenths(d.amount),water_ml:null}:{id:d.id,kind:d.kind,logged_on:d.logged_on,timezone:d.timezone,revision:d.revision,description:null,protein_tenths:null,water_ml:waterMl(d.amount)};
+   const entry:NutritionEntry=d.kind==="meal"?{id:d.id,kind:d.kind,logged_on:d.logged_on,timezone:d.timezone,revision:d.revision,description:d.description.trim(),
+   ...(d.meal_slot?{meal_slot:z.enum(["Breakfast","Lunch","Dinner","Snack"]).parse(d.meal_slot)}:{}),
+   ...(d.kcal?.trim()?{kcal:z.string().regex(/^\d+$/).transform(Number).parse(d.kcal)}:{}),
+   ...(d.carbs?.trim()?{carb_tenths:proteinTenths(d.carbs)}:{}),
+   ...(d.fat?.trim()?{fat_tenths:proteinTenths(d.fat)}:{}),protein_tenths:proteinTenths(d.amount),water_ml:null}:{id:d.id,kind:d.kind,logged_on:d.logged_on,timezone:d.timezone,revision:d.revision,description:null,protein_tenths:null,water_ml:waterMl(d.amount)};
    const p=nutritionMutation.parse({action:d.existing?"update":"create",mutation_id:crypto.randomUUID(),entry});await this.send(epoch,p);
   });
  }

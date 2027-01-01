@@ -1,4 +1,5 @@
 "use client";
+import {HomeNutrition} from "./nutrition-summary";
 import { useState,useEffect } from "react";
 import {dayLink,nextDay,type SavedWeek} from "@/lib/saved-week";
 import Link from "next/link";
@@ -80,6 +81,7 @@ export function Dashboard({owner,profile,activity,plan}:{plan?:SavedWeek|null;ow
         </>}
       </section>
       {owner && now && activity && <HomeProgress days={activity} today={now}/>}
+      {owner&&day&&<HomeNutrition key={owner+day} owner={owner} day={day}/> }
       <section className="panel shortcuts"><h2><ArrowUpRight/>Quick actions</h2>
         <div>{actions.map(([url,label,Icon])=><Link href={plan&&url==="/builder"?"/workout":url} key={url}><Icon size={21}/>{plan&&url==="/builder"?"My weekly plan":label}<ArrowUpRight size={17}/></Link>)}</div>
       </section>
