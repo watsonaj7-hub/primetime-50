@@ -3,7 +3,9 @@ import { useState,useEffect } from "react";
 import {dayLink,nextDay,type SavedWeek} from "@/lib/saved-week";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, CalendarDays, BookOpen, HeartPulse, ChartNoAxesColumn, Utensils, UserRound, Timer, Dumbbell, Check, Play, Sparkles } from "lucide-react";
-import { dayKey, weekSummary, type Activity } from "@/lib/dashboard";
+import { HomeProgress } from "./history/performance";
+import type { TrainingDay } from "@/lib/history/insights";
+import { dayKey, weekSummary } from "@/lib/dashboard";
 import { CheckIn } from "./check-in";
 import { PausedLinks } from "./session-pause";
 
@@ -14,7 +16,7 @@ const actions=[
   ["/workout","Reviewed workouts",Dumbbell],["/coach","Coach",Sparkles]
 ] as const;
 
-export function Dashboard({owner,profile,activity,plan}:{plan?:SavedWeek|null;owner?:string;profile:Profile|null|undefined;activity:Activity[]|null}) {
+export function Dashboard({owner,profile,activity,plan}:{plan?:SavedWeek|null;owner?:string;profile:Profile|null|undefined;activity:TrainingDay[]|null}) {
   const [now,setNow]=useState<Date|null>(null);
   useEffect(()=>{
     const tick=()=>setNow(new Date());
@@ -74,9 +76,10 @@ export function Dashboard({owner,profile,activity,plan}:{plan?:SavedWeek|null;ow
             {week.active.has(d)?<b aria-label="Trained"><Check size={16}/></b>:<span>{Number(d.slice(-2))}</span>}
           </div>)}</div>
           <div className="totals">{[["Workouts",week.workouts],["Sets",week.sets],["Reps",week.reps]].map(([label,n])=><div key={label}><strong>{n}</strong>{label}</div>)}</div>
-          {activity?.length===100&&<p className="text-xs">Based on the last 100 completed workouts.</p>}
+
         </>}
       </section>
+      {owner && now && activity && <HomeProgress days={activity} today={now}/>}
       <section className="panel shortcuts"><h2><ArrowUpRight/>Quick actions</h2>
         <div>{actions.map(([url,label,Icon])=><Link href={plan&&url==="/builder"?"/workout":url} key={url}><Icon size={21}/>{plan&&url==="/builder"?"My weekly plan":label}<ArrowUpRight size={17}/></Link>)}</div>
       </section>

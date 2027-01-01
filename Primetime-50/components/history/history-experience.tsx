@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Performance } from "./performance";
 import { ProgressChart } from "@/components/progress-chart";
 import { createClient } from "@/lib/supabase/browser";
 import { HistoryController, type HistoryState } from "@/lib/client/history";
@@ -83,5 +84,10 @@ export function HistoryExperience({ userId, compact = false }: { userId?: string
     void controller.load(id);
     return () => { lifecycle.generation++; subscription?.unsubscribe(); controller.dispose(); };
   }, [controller, userId, compact, lifecycle]);
-  return <HistoryView state={state} retry={() => void controller.load(selectedId())} compact={compact} />;
+  return <div className="min-w-0 space-y-6">
+    {state.status==="ready" && !compact && !state.selected && identity.current &&
+      <Performance key={identity.current} owner={identity.current} />}
+    {state.selected && <Link href="/progress" className="font-bold text-accent underline">Back to progress dashboard</Link>}
+    <HistoryView state={state} retry={() => void controller.load(selectedId())} compact={compact} />
+  </div>;
 }
