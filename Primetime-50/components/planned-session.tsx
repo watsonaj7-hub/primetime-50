@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, LoaderCircle } from "lucide-react";
+import { finishDay } from "@/app/builder/week";
+import { nextDay,dayLink,type SavedWeek } from "@/lib/saved-week";
 import { Button } from "@/components/ui/button";
 import { Recovery, PreviousNote, usePreviousNotes } from "@/components/recovery";
 import { checkpointSession, storeSession } from "@/app/session/actions";
@@ -93,8 +95,9 @@ export function PlannedSession({
   owner,
   history,
   previous,
-  onBack,
+  onBack, savedWeek, onCompleted,
 }: {
+  savedWeek?: SavedWeek; onCompleted?:(week:SavedWeek)=>void;
   plan: { day: string; slots: Slot[] };
   owner?: string;
   history: ReturnType<typeof comparison>["best"] | null;
@@ -135,6 +138,21 @@ export function PlannedSession({
   const [changed, setChanged] = useState(false);
   const notes = usePreviousNotes(owner);
   const [notesDirty, setNotesDirty] = useState(false);
+  const [marked,setMarked]=useState<SavedWeek>();
+  const next=marked && nextDay(marked);
+  const [markError,setMarkError]=useState(false);
+  async function advance(){
+    if(!owner||!savedWeek)return;
+    setBusy("advance");
+    const ok=await finishDay(owner,savedWeek.id,plan.day).catch(()=>false);
+    setBusy("");
+    setMarkError(!ok);
+    if(ok){
+      const updated={...savedWeek,completed:[...new Set([...savedWeek.completed,plan.day])]};
+      setMarked(updated);
+      onCompleted?.(updated);
+    }
+  }
   const [stop, setStop] = useState(0);
   const [work, setWork] = useState<{ key: string; end: number } | null>(null);
   const [seconds, setSeconds] = useState(0);
@@ -236,6 +254,7 @@ export function PlannedSession({
     setFailed("");
     setWork(null);
     setRest(0);
+    await advance();
     setStop(end);
     window.scrollTo(0, 0);
   }
@@ -304,6 +323,14 @@ export function PlannedSession({
       </div>
       {stop ? (
         <section className="space-y-3">
+          {markError && <div role="alert">Week progress not confirmed. Check your current plan in Train. <Button disabled={!!busy} onClick={advance}>Retry week update</Button></div>}
+          {marked && <div className="rounded-xl border p-4">
+            <p className="font-bold">✓ {plan.day} complete</p>
+            {next ? <Link className="start mt-2" href={dayLink(marked.id,next.day)}
+              onClick={e=>{if(warn&&!window.confirm("Leave without saving any outstanding notes or downloading timed rounds?"))e.preventDefault();}}>
+              Next workout · {next.day}
+            </Link> : <Link className="underline" href="/workout">Week complete · View my week</Link>}
+          </div>}
           {owner && entries.length > 0 && (
             <Link className="underline" href={"/progress?id=" + session.id}>
               View saved sets in Progress

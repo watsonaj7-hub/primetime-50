@@ -63,7 +63,7 @@ export default async function BuilderPage() {
     <AppShell showOverview={false}>
       <WeeklyBuilder
         showExamples
-        key={JSON.stringify(setup)}
+        key={setup?.owner ?? "guest"}
         defaults={setup?.defaults ?? null}
         owner={setup?.owner}
         recent={setup?.recent ?? null}
