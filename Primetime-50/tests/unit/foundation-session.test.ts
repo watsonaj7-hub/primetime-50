@@ -4,6 +4,7 @@ import type { CookieOptions } from "@supabase/ssr";
 const boundary = vi.hoisted(() => ({ factory: vi.fn(), cookies: { getAll: vi.fn(), set: vi.fn() } }));
 vi.mock("@supabase/ssr", () => ({ createServerClient: boundary.factory }));
 vi.mock("next/headers", () => ({ cookies: async () => boundary.cookies }));
+import { sessionCookies, sessionOptions } from "@/lib/supabase/session-cookie";
 import { middleware } from "@/middleware";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth/require-user";
@@ -30,8 +31,8 @@ it("persists SDK cookie changes through the production server adapter", async ()
   await createClient();
   const adapter = boundary.factory.mock.calls[0][2] as CookieAdapter;
   expect(adapter.cookies.getAll()).toEqual([{ name: "session-fixture", value: "old-fixture" }]);
-  adapter.cookies.setAll([{ name: "session-fixture", value: "renewed-fixture", options: { httpOnly: true } }]);
-  expect(boundary.cookies.set).toHaveBeenCalledWith("session-fixture", "renewed-fixture", { httpOnly: true });
+  adapter.cookies.setAll([{ name: "session-fixture", value: "renewed-fixture", options: { httpOnly: true, maxAge: 3600, expires: new Date() } }]);
+  expect(boundary.cookies.set).toHaveBeenCalledWith("session-fixture", "renewed-fixture", { httpOnly: true, path: "/", sameSite: "lax", secure: true });
 });
 it("fails closed when account services are unconfigured", async () => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "");
@@ -44,13 +45,14 @@ it.each([true, false])("forwards refreshed cookies to the request and response (
   const request = new NextRequest("http://localhost:3000/settings");
   boundary.factory.mockImplementation((_url: string, _key: string, adapter: CookieAdapter) => ({
     auth: { getUser: async () => {
-      adapter.cookies.setAll([{ name: "session-fixture", value: "renewed-fixture", options: { path: "/", httpOnly: true } }]);
+      adapter.cookies.setAll([{ name: "session-fixture", value: "renewed-fixture", options: { path: "/", httpOnly: true, maxAge: 3600 } }]);
       return { data: { user: verified ? { id: "fixture" } : null }, error: null };
     } }
   }));
   const response = await middleware(request);
   expect(request.cookies.get("session-fixture")?.value).toBe("renewed-fixture");
   expect(response.cookies.get("session-fixture")?.value).toBe("renewed-fixture");
+  expect(response.headers.get("set-cookie")).not.toMatch(/expires|max-age/i);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(response.status).toBe(verified ? 200 : 307);
 });
@@ -75,4 +77,24 @@ it("admits an administrator only through the stored own profile role", async () 
   getUser.mockResolvedValue({ data: { user: { id: "admin-fixture", user_metadata: { role: "user" } } }, error: null });
   boundary.factory.mockReturnValue({ auth: { getUser }, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role: "admin" }, error: null }) }) }) }) });
   expect((await middleware(new NextRequest("http://localhost:3000/admin"))).status).toBe(200);
+});
+
+it("keeps normal writes session-only and expires deleted chunks immediately", () => {
+  const options = { maxAge: 31536000, expires: new Date(), path: "/" };
+  expect(sessionOptions(options, "fixture")).toEqual({ path: "/", secure: true, sameSite: "lax" });
+  expect(sessionOptions(options, "").maxAge).toBe(0);
+  expect(sessionOptions({ maxAge: 0 }, "fixture").maxAge).toBe(0);
+});
+
+it("retires only persistent cookies for this project on protected redirects", async () => {
+  const old = "sb-localhost-auth-token";
+  const current = sessionCookies("http://localhost:54321").name;
+  getUser.mockResolvedValue({data: {user: null}});
+  const request = new NextRequest("http://localhost:3000/settings", {
+    headers: { cookie: old+"=a; "+old+".0=b; "+current+".0=c; pf-recovery=d; theme=e" }
+  });
+  const response = await middleware(request);
+  expect(response.status).toBe(307);
+  expect(response.cookies.getAll().map(c => c.name).sort()).toEqual([old, old+".0"]);
+  expect(boundary.factory.mock.calls[0][2].cookieOptions.name).toBe(current);
 });

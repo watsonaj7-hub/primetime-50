@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { signInLanding } from "@/lib/auth/landing";
 import { safeNext } from "@/lib/auth/redirect";
 import { AppError } from "@/lib/http/errors";
 import { type MutationState } from "@/lib/types/mutation";
@@ -23,7 +24,7 @@ export async function login(_state: MutationState, form: FormData): Promise<Muta
   try {
     const email = emailSchema.parse(form.get("email"));
     const supabase = await createClient();
-    const next = safeNext(form.get("next"));
+    const next = safeNext(form.get("next"), "/");
     if (form.get("intent") === "magic_link") {
       const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: `${appUrl()}/auth/callback?next=${encodeURIComponent(next)}` } });
       if (error?.status === 429) throw new AppError(429, "Too many requests. Please wait before requesting another link.");
@@ -31,9 +32,9 @@ export async function login(_state: MutationState, form: FormData): Promise<Muta
       return { status: "success", message: "If an account exists for this email, a sign-in link has been sent." };
     }
     const password = z.string().min(1, "Enter your password.").max(128).parse(form.get("password"));
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { status: "error", message: "Sign-in failed. Check your email, password and email confirmation, then try again." };
-    destination = next;
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data?.user) return { status: "error", message: "Sign-in failed. Check your email, password and email confirmation, then try again." };
+    destination = await signInLanding(supabase, data.user.id, next);
   } catch (error) { return failure(error); }
   redirect(destination!);
 }

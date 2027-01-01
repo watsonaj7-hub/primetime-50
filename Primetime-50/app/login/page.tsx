@@ -11,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <CardContent className="space-y-4">
       {params.password === "updated" && <p role="status" className="font-semibold text-accent">Password updated. Sign in with your new password.</p>}
       {params.error && <p role="alert" className="text-destructive">Your sign-in link could not be verified. Please request another link.</p>}
-      <AuthForm mode="login" next={safeNext(params.next)} configured={!!supabaseConfig()} />
+      <AuthForm mode="login" next={safeNext(params.next, "/")} configured={!!supabaseConfig()} />
       <Link className="block py-2 text-center font-semibold text-accent" href="/forgot-password">Forgot password?</Link>
       <p className="text-center text-sm text-muted-foreground">New here? <Link href="/register" className="font-semibold text-primary">Create your account</Link></p>
     </CardContent>
