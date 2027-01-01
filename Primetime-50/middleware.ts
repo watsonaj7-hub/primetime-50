@@ -1,3 +1,4 @@
+import { sessionCookies, sessionOptions, legacyName } from "@/lib/supabase/session-cookie";
 import { safeNext } from "@/lib/auth/redirect";
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
@@ -17,6 +18,17 @@ export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/api/")) return response;
   const isProtected = protectedPrefixes.some(prefix => request.nextUrl.pathname === prefix || request.nextUrl.pathname.startsWith(`${prefix}/`));
   const config = supabaseConfig();
+  const retireLegacy = (res: NextResponse) => {
+    if (config) {
+      const old = legacyName(config.url);
+      for (const { name } of request.cookies.getAll()) {
+        if (name === old || (name.startsWith(old + ".") && /^\d+$/.test(name.slice(old.length + 1)))) {
+          res.cookies.delete(name);
+        }
+      }
+    }
+    return res;
+  };
   const loginRedirect = () => {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
@@ -26,10 +38,11 @@ export async function middleware(request: NextRequest) {
     const redirect = NextResponse.redirect(url);
     response.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie));
     redirect.headers.set("Cache-Control", "private, no-store");
-    return redirect;
+    return retireLegacy(redirect);
   };
   if (!config) return isProtected ? loginRedirect() : response;
   const supabase = createServerClient(config.url, config.key, {
+    cookieOptions: sessionCookies(config.url),
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -37,7 +50,7 @@ export async function middleware(request: NextRequest) {
       setAll(cookiesToSet: CookieToSet[]) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, sessionOptions(options, value)));
       }
     }
   });
@@ -53,7 +66,7 @@ export async function middleware(request: NextRequest) {
     if (isProtected) return loginRedirect();
   }
   response.headers.set("Cache-Control", "private, no-store");
-  return response;
+  return retireLegacy(response);
 }
 
 export const config = {

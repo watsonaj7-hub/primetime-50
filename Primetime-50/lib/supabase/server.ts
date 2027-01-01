@@ -1,3 +1,4 @@
+import { sessionCookies, sessionOptions } from "@/lib/supabase/session-cookie";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { type Database } from "@/lib/db/database.types";
 import "server-only";
@@ -23,13 +24,14 @@ export async function createClient() {
     config.url,
     config.key,
     {
+      cookieOptions: sessionCookies(config.url),
       cookies: {
         getAll() {
           return cookieStore.getAll();
         },
         setAll(cookiesToSet: CookieToSet[]) {
           try {
-            cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+            cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, sessionOptions(options, value)));
           } catch {
             // Server Components cannot write cookies. Middleware refreshes them;
             // actions and route handlers can persist updates normally.

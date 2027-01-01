@@ -1,6 +1,7 @@
+import { sessionCookies, sessionOptions } from "@/lib/supabase/session-cookie";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { type Database } from "@/lib/db/database.types";
-import { createBrowserClient } from "@supabase/ssr";
+import { createBrowserClient, parseCookieHeader, serializeCookieHeader, type SetAllCookies } from "@supabase/ssr";
 import { supabaseConfig } from "@/lib/config/public";
 
 export function createClient() {
@@ -10,6 +11,18 @@ export function createClient() {
   // constructs a public-schema client; expose the current typed SDK contract here.
   return createBrowserClient(
     config.url,
-    config.key
+    config.key,
+    {
+      cookieOptions: sessionCookies(config.url),
+      cookies: {
+        getAll: () => typeof document === "undefined" ? [] :
+          parseCookieHeader(document.cookie).map(({name,value}) => ({name,value:value ?? ""})),
+        setAll: ((changes) => {
+          for (const {name, value, options} of changes) {
+            document.cookie = serializeCookieHeader(name, value, sessionOptions(options, value));
+          }
+        }) satisfies SetAllCookies,
+      },
+    }
   ) as SupabaseClient<Database>;
 }
