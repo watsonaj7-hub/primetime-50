@@ -16,7 +16,7 @@ function SavedDetails({ record: r, open = false }: { record: HistoryRecord; open
       <p>Completed: <time dateTime={r.completed_at!}>{recordTime(r, true)}</time></p>
       <p>Mode: {r.record_mode === "personal" ? "Personal recording, no prescribed workout" : "Reviewed workout, original saved prescription"}. Revision {r.revision}.</p>
       <ul aria-label={`Original recorded sets for ${r.id}`} className="space-y-3">
-        {r.exercise_set_logs.map(s => <li key={s.id} className="rounded-[8px] border p-3"><h4 className="font-semibold">{s.exercise_name} · Set {s.set_number}</h4><dl className="grid grid-cols-3 gap-2"><div><dt>Reps</dt><dd>{s.reps ?? "Not recorded"}</dd></div><div><dt>Load (kg)</dt><dd>{s.weight ?? "Not recorded"}</dd></div><div><dt>RPE</dt><dd>{s.rpe ?? "Not recorded"}</dd></div></dl><p className="mt-2 text-sm text-muted-foreground">Exercise key: {s.exercise_key}<br />Set ID: {s.id}</p></li>)}
+        {r.exercise_set_logs.map(s => <li key={s.id} className="rounded-[8px] border p-3"><h4 className="font-semibold">{s.exercise_name} · Set {s.set_number}</h4><dl className="grid grid-cols-3 gap-2"><div><dt>Reps</dt><dd>{s.reps ?? "Not recorded"}</dd></div><div><dt>Load (kg)</dt><dd>{s.weight ?? "Not recorded"}</dd></div>{s.rpe !== null && <div><dt>RPE</dt><dd>{s.rpe}</dd></div>}</dl><p className="mt-2 text-sm text-muted-foreground">Exercise key: {s.exercise_key}<br />Set ID: {s.id}</p></li>)}
       </ul>
       {r.record_mode === "reviewed" ? <>
         <details className="space-y-3"><summary className="cursor-pointer font-semibold focus-visible:outline focus-visible:outline-2">Original prescription and approval provenance</summary>

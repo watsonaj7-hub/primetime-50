@@ -1,9 +1,11 @@
 "use client";
+import { SessionControls } from "./session-controls";
+import { extraSets } from "@/lib/exercise-search";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TrainingClock } from "@/components/training-clock";
-import { Recovery, PreviousNote, usePreviousNotes } from "@/components/recovery";
+import { Recovery, PreviousNote, usePreviousNotes, useExerciseNotes } from "@/components/recovery";
 import { storeSession } from "@/app/session/actions";
 import moves from "@/lib/movements.json";
 import { createClient } from "@/lib/supabase/browser";
@@ -20,7 +22,15 @@ export function PersonalSession({
   owner?: string;
   history: { name: string; reps: number; kg: number }[] | null;
 }) {
+  const [version, reset] = useState(0);
+  return <PersonalWorkout key={version} owner={owner} history={history} onCancel={() => reset(version + 1)} />;
+}
+
+function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof PersonalSession>[0] & { onCancel: () => void }) {
+  const [added, setAdded] = useState<string[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({});
   const notes = usePreviousNotes(owner);
+  const exerciseNotes = useExerciseNotes();
   const [name, choose] = useState("");
   const [goals, setGoals] = useState<Record<string, typeof blank>>({});
   const goal = goals[name] ?? blank;
@@ -53,14 +63,14 @@ export function PersonalSession({
     return () => clearInterval(id);
   }, [started, finished, changed]);
   useEffect(() => {
-    if (!sets.length || status === "saved" || changed) return;
+    if ((!sets.length && !exerciseNotes.dirty) || finished || changed) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [sets, status, changed]);
+  }, [sets, exerciseNotes.dirty, finished, changed]);
   if (changed)
     return (
       <p role="alert">Your account changed. Reload to start a new session.</p>
@@ -80,11 +90,11 @@ export function PersonalSession({
       set_number: prior.length + 1,
       reps: Number(data.get("reps")),
       weight: Number(data.get("kg")),
-      rpe: Number(data.get("rpe")),
+      rpe: null,
     };
     setSets([...sets, row]);
     setTimer(Number(rest) > 0 ? { id: row.id, seconds: Number(rest) } : null);
-    form.reset();
+    setDrafts({ ...drafts, [name]: {} });
   }
   async function complete() {
     if (!sets.length || status === "saving" || status === "saved") return;
@@ -117,8 +127,7 @@ export function PersonalSession({
         s.reps +
         " reps · " +
         s.weight +
-        " kg · RPE " +
-        s.rpe,
+        " kg",
     ),
   ].join("\n");
   return (
@@ -170,6 +179,31 @@ export function PersonalSession({
             </Link>
             .
           </p>
+          <SessionControls names={[...added, ...sets.map(s => s.exercise_name)]}
+            count={sets.length + added.reduce((n, exercise) => n + Math.max(0,
+              extraSets - sets.filter(s => s.exercise_name === exercise).length), 0)}
+            onCancel={onCancel} onAdd={move => {
+              setAdded([...added, move.name]);
+              setGoals({ ...goals, [move.name]: { ...(goals[move.name] ?? blank), count: String(extraSets) } });
+              choose(move.name);
+            }} />
+          <div className="my-3 flex flex-wrap gap-2">
+            {added.map(exercise => (
+              <Button type="button" key={exercise} variant={exercise === name ? "default" : "outline"}
+                className="h-auto max-w-full whitespace-normal" onClick={() => choose(exercise)}>
+                {exercise} · {sets.filter(s => s.exercise_name === exercise).length}/{goals[exercise]?.count || "—"}
+              </Button>
+            ))}
+          </div>
+              {timer && (
+                <div className="rounded-xl bg-secondary p-3">
+                  <TrainingClock
+                    key={timer.id}
+                    autoStart
+                    restSeconds={timer.seconds}
+                  />
+                </div>
+              )}
           <label className="font-semibold">
             Exercise
             <select
@@ -257,15 +291,8 @@ export function PersonalSession({
                   onChange={(e) => setRest(e.target.value)}
                 />
               </label>
-              {timer && (
-                <div className="rounded-xl bg-secondary p-3">
-                  <TrainingClock
-                    key={timer.id}
-                    autoStart
-                    restSeconds={timer.seconds}
-                  />
-                </div>
-              )}
+              {exerciseNotes.field(name)}
+              <p className="text-sm">One note covers all sets. {owner ? "Select Save notes after finishing" : "Download after finishing"} to keep notes for logged exercises.</p>
               {prior.length < 20 && sets.length < 100 ? (
                 <>
                   <h2 className="text-xl font-bold">
@@ -278,26 +305,27 @@ export function PersonalSession({
                       {goal.targetKg || "—"} kg
                     </p>
                   )}
-                  <div className="grid grid-cols-3 gap-2">
-                    {["reps", "kg", "rpe"].map((key, i) => (
+                  <div className="grid grid-cols-2 gap-2">
+                    {["reps", "kg"].map((key, i) => (
                       <label key={key} className="text-sm font-semibold">
-                        {["Reps", "Load (kg)", "RPE"][i]}
+                        {["Reps", "Load (kg)"][i]}
                         <input
                           name={key}
+                          value={drafts[name]?.[key] ?? ""}
+                          onChange={e => setDrafts({ ...drafts, [name]: { ...drafts[name], [key]: e.target.value } })}
                           className={field}
                           required
                           type="number"
                           inputMode={i === 0 ? "numeric" : "decimal"}
-                          min={i === 2 ? 1 : 0}
-                          max={[100, 10000, 10][i]}
-                          step={[1, 0.01, 0.1][i]}
+                          min={0}
+                          max={[100, 10000][i]}
+                          step={[1, 0.01][i]}
                         />
                       </label>
                     ))}
                   </div>
                   <p className="text-sm">
-                    Enter actual values. Use 0 kg for no external load. Rate
-                    effort from 1 to 10.
+                    Use 0 kg for no external load.
                   </p>
                   {started ? (
                     <Button type="submit" className="w-full">
@@ -332,7 +360,7 @@ export function PersonalSession({
                   {s.exercise_name} · Set {s.set_number}
                 </strong>
                 <p>
-                  {s.reps} reps · {s.weight} kg · RPE {s.rpe}
+                  {s.reps} reps · {s.weight} kg
                 </p>
                 {history
                   ?.filter(
@@ -380,7 +408,7 @@ export function PersonalSession({
           )}
         </section>
       )}
-      {finished && <Recovery summary={summary} session={finished.id} owner={owner} names={sets.map(s=>s.exercise_name)} />}
+      {finished && <Recovery initialNotes={exerciseNotes.values} summary={summary} session={finished.id} owner={owner} names={sets.map(s=>s.exercise_name)} />}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { decodeHistory } from "@/lib/history/records";
 import { it, expect, vi, beforeEach } from "vitest";
 import { historyRecord, personalRecord } from "./history-fixture";
 import { bestLoads, personalSchema, sameEntries } from "@/lib/session";
@@ -64,11 +65,16 @@ it("keeps personal and reviewed bests separate, including ties and missing value
   other.completed = false;
   expect(bestLoads([other])).toEqual([]);
 });
-it("rejects missing effort and inconsistent set identities", () => {
+it("allows omitted effort but requires load and consistent set identities", () => {
   expect(
     personalSchema.safeParse({
       ...input,
       sets: [{ ...input.sets[0], rpe: null }],
+    }).success,
+  ).toBe(true);
+  expect(
+    personalSchema.safeParse({
+      ...input, sets: [{ ...input.sets[0], weight: null }],
     }).success,
   ).toBe(false);
   expect(sameEntries(input.sets, [...input.sets].reverse())).toBe(true);
@@ -121,4 +127,12 @@ it("checks each draft revision before completion and reconciles lost replies", a
   expect(await storeSession("A", corrected)).toBe(true);
   expect(await checkpointSession("A", input, 3)).toBe(false);
   expect(fixture.completed).toBe(true);
+});
+it("accepts new and historical personal sets but keeps reviewed completion requirements", () => {
+  const current = personalRecord(1);
+  current.exercise_set_logs[0].rpe = null;
+  expect(decodeHistory({ workouts: [current, personalRecord(2)] })).toHaveLength(2);
+  const reviewed = historyRecord(3);
+  reviewed.exercise_set_logs[0].rpe = null;
+  expect(() => decodeHistory({ workouts: [reviewed] })).toThrow();
 });

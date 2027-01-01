@@ -6,21 +6,23 @@ import { Check, LoaderCircle } from "lucide-react";
 import { finishDay } from "@/app/builder/week";
 import { nextDay,dayLink,type SavedWeek } from "@/lib/saved-week";
 import { Button } from "@/components/ui/button";
-import { Recovery, PreviousNote, usePreviousNotes } from "@/components/recovery";
+import { Recovery, PreviousNote, usePreviousNotes, useExerciseNotes } from "@/components/recovery";
 import { checkpointSession, storeSession } from "@/app/session/actions";
 import { createClient } from "@/lib/supabase/browser";
-import { sampleTarget, draftExample } from "@/lib/draft-examples";
+import { SessionControls } from "./session-controls";
+import { extraSlot, sessionTarget } from "@/lib/exercise-search";
+import { draftExample } from "@/lib/draft-examples";
 import type { Slot } from "@/lib/weekly-plan";
 import type { Entry, comparison } from "@/lib/session";
 
-type Fields = { reps: string; weight: string; rpe: string };
+type Fields = { reps: string; weight: string };
 type Row = {
   id: string;
   exercise_key: string;
   exercise_name: string;
   set_number: number;
 };
-const blank: Fields = { reps: "", weight: "", rpe: "" };
+const blank: Fields = { reps: "", weight: "" };
 const field =
   "block w-full min-w-0 rounded-lg border bg-background p-2 text-base font-medium";
 function clock(seconds: number) {
@@ -90,6 +92,22 @@ function Clocks({
   );
 }
 
+function exerciseGroup(slot: Slot, added = false) {
+  const key = crypto.randomUUID(),
+    target = sessionTarget(slot, added);
+  return {
+    slot, added,
+    key,
+    target,
+    rows: Array.from({ length: target.count }, (_, i) => ({
+      id: crypto.randomUUID(),
+      exercise_key: key,
+      exercise_name: slot.move.name,
+      set_number: i + 1,
+    })),
+  };
+}
+
 export function PlannedSession({
   plan,
   owner,
@@ -109,23 +127,16 @@ export function PlannedSession({
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     start: Date.now(),
   }));
-  const [groups] = useState(() =>
-    plan.slots.map((slot) => {
-      const key = crypto.randomUUID(),
-        target = sampleTarget(slot);
-      return {
-        slot,
-        key,
-        target,
-        rows: Array.from({ length: target.count }, (_, i) => ({
-          id: crypto.randomUUID(),
-          exercise_key: key,
-          exercise_name: slot.move.name,
-          set_number: i + 1,
-        })),
-      };
-    }),
-  );
+  const [groups, setGroups] = useState(() => plan.slots.map(slot => exerciseGroup(slot)));
+  function addExercise(move: Slot["move"]) {
+    const group = exerciseGroup(extraSlot(move), true);
+    setGroups(current => [...current, group]);
+    requestAnimationFrame(() => {
+      const section = document.getElementById(group.key);
+      section?.focus({ preventScroll: true });
+      section?.scrollIntoView({ block: "start" });
+    });
+  }
   const [fields, setFields] = useState<Record<string, Fields>>({});
   const [entries, setEntries] = useState<Entry[]>([]);
   const [timed, setTimed] = useState<string[]>([]);
@@ -137,6 +148,7 @@ export function PlannedSession({
   const [edit, setEdit] = useState("");
   const [changed, setChanged] = useState(false);
   const notes = usePreviousNotes(owner);
+  const exerciseNotes = useExerciseNotes();
   const [notesDirty, setNotesDirty] = useState(false);
   const [marked,setMarked]=useState<SavedWeek>();
   const next=marked && nextDay(marked);
@@ -159,7 +171,7 @@ export function PlannedSession({
   const done = entries.length + timed.length;
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
   const warn = notesDirty ||
-    (!stop && (done > 0 || !!busy || Object.keys(fields).length > 0)) ||
+    (!stop && (exerciseNotes.dirty || groups.some(g => g.added) || done > 0 || !!busy || Object.keys(fields).length > 0)) ||
     (!!stop && (!owner || !!timed.length));
   useEffect(() => {
     if (!owner) return;
@@ -204,7 +216,7 @@ export function PlannedSession({
         ...row,
         reps: Number(f.reps),
         weight: Number(f.weight),
-        rpe: Number(f.rpe),
+        rpe: null,
       };
       const next = [...entries.filter((s) => s.id !== row.id), entry];
       if (owner) {
@@ -271,8 +283,7 @@ export function PlannedSession({
         e.reps +
         " reps · " +
         e.weight +
-        " kg · RPE " +
-        e.rpe,
+        " kg",
     ),
     ...groups.flatMap((g) =>
       g.rows
@@ -343,29 +354,34 @@ export function PlannedSession({
             </p>
           )}
           <p className="whitespace-pre-line rounded-xl border p-4">{summary}</p>
-          <Recovery summary={summary} session={session.id} owner={owner} onDirty={setNotesDirty}
+          <Recovery initialNotes={exerciseNotes.values} summary={summary} session={session.id} owner={owner} onDirty={setNotesDirty}
             names={[...entries.map(s=>s.exercise_name),...groups.filter(g=>g.rows.some(r=>timed.includes(r.id))).map(g=>g.slot.move.name)]} />
         </section>
       ) : (
         <>
           <p className="text-sm">
             Sample targets for review. Enter actual reps, load in kg (0 for
-            bodyweight) and effort (RPE 1–10). Tick each row to start rest.{" "}
+            bodyweight). Tick each row to start rest.{" "}
             {owner
               ? "Green ticks confirm saved rep sets. Finish to add them to Progress. Timed rounds are download only."
               : "Guest workout · Ticks stay on this page. Download after finishing."}
           </p>
+          <p className="text-sm">Notes apply to all sets of an exercise. {owner ? "Select Save notes after finishing" : "Download after finishing"} to keep notes for checked exercises.</p>
           {notes === null && <p>Previous notes could not be loaded.</p>}
           {owner && !history && <p>Previous sets could not be loaded.</p>}
-          {groups.map(({ slot, key, target, rows }) => {
+          <SessionControls names={groups.map(g => g.slot.move.name)} count={total}
+            disabled={!!busy || failed === "finish"} blockAdd={!!edit || !!failed} onAdd={addExercise}
+            checkpointed={!!owner && (entries.length > 0 || !!failed)} onCancel={onBack} />
+          {groups.map(({ slot, key, target, rows, added }) => {
             const name = slot.move.name;
             const delay = rests[key] ?? String(target.rest);
             const validDelay = /^\d+$/.test(delay) && Number(delay) <= 3600;
             return (
               <section
                 key={key}
+                id={key} tabIndex={-1}
                 aria-label={name}
-                className="space-y-3 rounded-2xl border bg-card p-3 sm:p-5"
+                className="scroll-mt-48 space-y-3 rounded-2xl border bg-card p-3 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -374,7 +390,7 @@ export function PlannedSession({
                     </p>
                     <h2 className="text-lg font-bold leading-tight">{name}</h2>
                     <p className="mt-1 text-sm">
-                      {draftExample(slot).split(" · ")[0]}
+                      {added ? target.count + " sets" + (target.work ? " × " + target.work + " sec" : "") : draftExample(slot).split(" · ")[0]}
                     </p>
                   </div>
                   <label className="w-20 shrink-0 text-xs font-semibold">
@@ -393,6 +409,7 @@ export function PlannedSession({
                   </label>
                 </div>
                 <PreviousNote notes={notes} name={name} />
+                {exerciseNotes.field(name, busy === "finish" || busy === "advance")}
                 {!validDelay && (
                   <p role="alert">Enter 0–3600 whole seconds for rest.</p>
                 )}
@@ -464,23 +481,23 @@ export function PlannedSession({
                             {target.work} sec
                           </span>
                         ) : (
-                          (["reps", "weight", "rpe"] as const).map((k, i) => (
+                          (["reps", "weight"] as const).map((k, i) => (
                             <label
                               key={k}
                               className="min-w-0 flex-1 text-xs font-medium"
                             >
-                              {["Reps", "kg", "RPE"][i]}
+                              {["Reps", "kg"][i]}
                               <input
                                 aria-label={
-                                  label + " " + ["reps", "kg", "RPE"][i]
+                                  label + " " + ["reps", "kg"][i]
                                 }
                                 className={field}
                                 type="number"
                                 inputMode={i ? "decimal" : "numeric"}
                                 required
-                                min={i === 2 ? 1 : 0}
-                                max={[100, 10000, 10][i]}
-                                step={[1, 0.01, 0.1][i]}
+                                min={0}
+                                max={[100, 10000][i]}
+                                step={[1, 0.01][i]}
                                 readOnly={checked || !!failed || !!busy}
                                 value={data[k]}
                                 onChange={(e) =>
@@ -534,7 +551,6 @@ export function PlannedSession({
                                   [id]: {
                                     reps: String(saved?.reps),
                                     weight: String(saved?.weight),
-                                    rpe: String(saved?.rpe),
                                   },
                                 });
                                 setEdit("");
@@ -553,8 +569,7 @@ export function PlannedSession({
                       )}
                       {!target.work && prior && (
                         <p className="mt-1 text-xs">
-                          Last session · {prior.reps} reps × {prior.kg} kg · RPE{" "}
-                          {prior.effort}
+                          Last session · {prior.reps} reps × {prior.kg} kg
                           {saved && checked
                             ? " · Change " +
                               Number(
