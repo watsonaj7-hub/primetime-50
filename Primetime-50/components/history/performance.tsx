@@ -48,31 +48,34 @@ function Metric({value,label}:{value:string;label:string}){
   </div>;
 }
 
-function Chart({points}:{points:ReturnType<typeof exerciseStats>["points"]}){
+export function Chart({points,unit="kg",body=false}:{points:ReturnType<typeof exerciseStats>["points"];unit?:string;body?:boolean}){
   const [index,setIndex]=useState(points.length-1);
-  if(!points.length)return <p role="status" className="rounded-xl bg-muted p-5">No sets at these reps in this period. Try a longer period or another rep count.</p>;
+  if(!points.length)return <p role="status" className="rounded-xl bg-muted p-5">{body?"No readings for this period. Try a longer period or log a measurement.":"No sets at these reps in this period. Try a longer period or another rep count."}</p>;
   const current=points[index];
   const peak=points.reduce((n,p)=>Math.max(n,p.kg),0);
-  const top=Math.max(1,Math.ceil(peak*1.1));
+  const low=points.reduce((n,p)=>Math.min(n,p.kg),peak);
+  const padding=Math.max(1,(peak-low)*0.15);
+  const floor=body?Math.max(0,Math.floor(low-padding)):0;
+  const top=body?Math.ceil(peak+padding):Math.max(1,Math.ceil(peak*1.1));
   const x=(i:number)=>points.length===1?50:100*i/(points.length-1);
-  const y=(kg:number)=>100-(100*kg/top);
+  const y=(kg:number)=>100-(100*(kg-floor)/(top-floor));
   const line=points.map((p,i)=>x(i)+","+y(p.kg)).join(" ");
-  const description=dateLabel(current.date)+" · "+format(current.kg)+" kg";
+  const description=dateLabel(current.date)+" · "+format(current.kg)+" "+unit;
   return <div className="rounded-2xl bg-zinc-950 p-4 text-white">
     <div className="flex items-center justify-between gap-2">
       <div aria-live="polite">
         <p className="text-sm text-zinc-300">{dateLabel(current.date)} · {index+1}/{points.length}</p>
-        <p className="text-3xl font-bold tabular-nums text-lime-400">{format(current.kg)} kg</p>
+        <p className="text-3xl font-bold tabular-nums text-lime-400">{format(current.kg)} {unit}</p>
       </div>
       <div className="flex gap-1">{[-1,1].map(n=><button key={n} type="button"
         className="grid size-11 place-items-center rounded-full border border-zinc-600 disabled:opacity-30"
-        aria-label={n===1?"Next session":"Previous session"} disabled={!points[index+n]} onClick={()=>setIndex(index+n)}>
+        aria-label={(n===1?"Next ":"Previous ")+(body?"reading":"session")} disabled={!points[index+n]} onClick={()=>setIndex(index+n)}>
         {n===1?<ChevronRight/>:<ChevronLeft/>}
       </button>)}</div>
     </div>
     <div className="my-6 flex gap-3">
       <div aria-hidden="true" className="flex h-40 flex-col justify-between text-right text-xs tabular-nums text-zinc-400">
-        <span>{format(top)}</span><span>{format(top/2)}</span><span>0</span>
+        <span>{format(top)}</span><span>{format((top+floor)/2)}</span><span>{format(floor)}</span>
       </div>
       <div className="relative mr-2 mt-2 h-36 min-w-0 flex-1">
         <svg aria-hidden="true" className="h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -88,14 +91,14 @@ function Chart({points}:{points:ReturnType<typeof exerciseStats>["points"]}){
         </svg>
         {points.length<=30&&points.map((p,i)=><span key={p.id} className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-lime-400" style={{left:x(i)+"%",top:y(p.kg)+"%"}}/>)}
         <span className="absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-lime-500" style={{left:x(index)+"%",top:y(current.kg)+"%"}}/>
-        {points.length>1&&<input type="range" aria-label="Explore recorded loads" min={0} max={points.length-1} value={index}
+        {points.length>1&&<input type="range" aria-label={body?"Explore measurements":"Explore recorded loads"} min={0} max={points.length-1} value={index}
           aria-valuetext={description} onChange={e=>setIndex(Number(e.target.value))}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0 focus-visible:opacity-30"/>}
       </div>
     </div>
-    {points.length===1?<p className="text-sm text-zinc-300">One session recorded. A second session at these reps will start the trend line.</p>:
+    {points.length===1?<p className="text-sm text-zinc-300">{body?"Log another reading to see your trend.":"One session recorded. A second session at these reps will start the trend line."}</p>:
       <div className="flex justify-between text-xs text-zinc-300"><span>{dateLabel(points[0].date)}</span><span>{dateLabel(points[points.length-1].date)}</span></div>}
-    <Link className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-lime-400" href={"/progress?id="+current.id}>Open selected workout <ArrowUpRight size={16}/></Link>
+    {!body&&<Link className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-lime-400" href={"/progress?id="+current.id}>Open selected workout <ArrowUpRight size={16}/></Link>}
   </div>;
 }
 

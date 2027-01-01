@@ -30,7 +30,7 @@ export async function AppShell({ children, showOverview = true }: { children: Re
           <summary className="cursor-pointer font-semibold">About tracking and exercise guidance</summary>
           <p>Nutrition logs use your entered meals, protein and water, without personalised targets. Saving requires configured account services.</p>
           <p>General chat is unavailable; public exercise guidance is withheld pending review.</p>
-          <p>History uses saved workout records; habit and body measurement analytics are unavailable.</p>
+          <p>History uses saved workout records; body measurements use your dated entries.</p>
           <p>Reviewed workouts require supported saved information and approved content.</p>
         </details>}
       </main>
