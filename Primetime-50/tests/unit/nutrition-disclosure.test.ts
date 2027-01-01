@@ -31,6 +31,6 @@ it("preserves truthful coach/library limits and every history, unavailable-analy
   const html = await renderedNutrition();
   expect(html).toContain("General chat is unavailable; public exercise guidance is withheld pending review.");
   expect(html).not.toContain("coach and exercise library panels contain sample content.");
-  expect(html).toContain("History uses saved workout records; habit and body measurement analytics are unavailable.");
+  expect(html).toContain("History uses saved workout records; body measurements use your dated entries.");
   expect(html).toContain("Reviewed workouts require supported saved information and approved content.");
 });

@@ -1,3 +1,4 @@
+import type { Reading } from "@/lib/measurements";
 // Foundation public-schema contract, aligned with the versioned SQL migrations.
 // Regenerate the complete Supabase schema with pnpm db:types once a local stack is available.
 import { type Json } from "@/lib/types";
@@ -25,6 +26,8 @@ type Table<Row, Insert> = { Row: Row; Insert: Insert; Update: Partial<Insert>; R
 export type Database = {
   public: {
     Tables: {
+      body_metrics: Table<Reading & {user_id:string;lean_mass_kg:number|null;step_count:number|null;sleep_minutes:number|null;recovery_score:number|null},Omit<Reading,"updated_at"> & {user_id:string}>;
+      weight_targets: Table<{user_id:string;target_kg:number},{user_id:string;target_kg:number}>;
       paused_sessions: Table<PauseRow, PauseRow>;
       training_weeks: Table<WeekRow, WeekRow>;
       recovery_notes: Table<RecoveryRow, Omit<RecoveryRow,"created_at">>;

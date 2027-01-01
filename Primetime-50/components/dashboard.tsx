@@ -2,7 +2,7 @@
 import { useState,useEffect } from "react";
 import {dayLink,nextDay,type SavedWeek} from "@/lib/saved-week";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, CalendarDays, BookOpen, HeartPulse, ChartNoAxesColumn, Utensils, UserRound, Timer, Dumbbell, Check, Play, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, BookOpen, HeartPulse, ChartNoAxesColumn, Utensils, UserRound, Ruler, Timer, Dumbbell, Check, Play, Sparkles } from "lucide-react";
 import { HomeProgress } from "./history/performance";
 import type { TrainingDay } from "@/lib/history/insights";
 import { dayKey, weekSummary } from "@/lib/dashboard";
@@ -13,7 +13,7 @@ type Profile={name:string;goal:string;days:number;minutes:number;location:string
 const actions=[
   ["/builder","Plan my week",CalendarDays],["/library","Exercise library",BookOpen],
   ["/nutrition","Log nutrition",Utensils],["/progress","Workout history",ChartNoAxesColumn],
-  ["/workout","Reviewed workouts",Dumbbell],["/coach","Coach",Sparkles]
+  ["/progress?view=body","Body measurements",Ruler],["/workout","Reviewed workouts",Dumbbell],["/coach","Coach",Sparkles]
 ] as const;
 
 export function Dashboard({owner,profile,activity,plan}:{plan?:SavedWeek|null;owner?:string;profile:Profile|null|undefined;activity:TrainingDay[]|null}) {

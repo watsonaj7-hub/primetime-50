@@ -9,7 +9,7 @@ export function ProgressChart({ records }: { records?: HistoryRecord[] }) {
   return <Card className="min-w-0 break-words [overflow-wrap:anywhere]">
     <CardHeader><h2 className="text-2xl font-bold">Observed load comparisons</h2><p className="text-muted-foreground">Recorded kg at the same reps, exercise and reviewed version. Descriptive evidence, not a readiness score or training advice.</p></CardHeader>
     <CardContent className="space-y-4">
-      {records === undefined ? <p><Link href="/progress" className="font-semibold underline focus-visible:outline focus-visible:outline-2">Open workout history</Link> to inspect saved sessions and comparable loads. Body measurements and recovery analytics are unavailable.</p> : <>
+      {records === undefined ? <p><Link href="/progress" className="font-semibold underline focus-visible:outline focus-visible:outline-2">Open workout history</Link> to inspect saved sessions and comparable loads. Select Body measurements to track your own readings.</p> : <>
         <p className="text-sm text-muted-foreground">Within the latest 100 owned completed records only. Each session contributes its maximum observed kg at those reps. Earliest and latest comparable sessions are compared; this is not an all-time personal best.</p>
         {best.length>0 && <details className="rounded-xl border p-4"><summary className="cursor-pointer font-bold">Personal bests · latest 100 completed sessions</summary>
         <p className="my-2 text-sm">Highest recorded kg at each rep count. Personal entries match by name only. Reviewed entries also require the same version and exercise. These are observations, not loading instructions.</p>

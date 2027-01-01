@@ -73,7 +73,7 @@ it("renders the home route without unsupported capability or public exercise adv
 });
 it("preserves home workout/history/nutrition and unavailable analytics semantics", async () => {
   const html = await renderPage(Home);
-  for (const text of ["Daily check-in", "Log nutrition", "Workout history", "habit and body measurement analytics are unavailable.", "History uses saved workout records", "Reviewed workouts require supported saved information and approved content."]) expect(html).toContain(text);
+  for (const text of ["Daily check-in", "Log nutrition", "Workout history", "body measurements use your dated entries.", "History uses saved workout records", "Reviewed workouts require supported saved information and approved content."]) expect(html).toContain(text);
   expect(html).toContain("Nutrition logs use your entered meals, protein and water, without personalised targets. Saving requires configured account services.");
   expect(html).not.toContain("coach and exercise library panels contain sample content.");
   link(html, "/progress", "Workout history");
