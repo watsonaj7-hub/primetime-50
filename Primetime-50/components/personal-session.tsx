@@ -1,4 +1,6 @@
 "use client";
+import { SessionControls } from "./session-controls";
+import { extraSets } from "@/lib/exercise-search";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +22,13 @@ export function PersonalSession({
   owner?: string;
   history: { name: string; reps: number; kg: number }[] | null;
 }) {
+  const [version, reset] = useState(0);
+  return <PersonalWorkout key={version} owner={owner} history={history} onCancel={() => reset(version + 1)} />;
+}
+
+function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof PersonalSession>[0] & { onCancel: () => void }) {
+  const [added, setAdded] = useState<string[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({});
   const notes = usePreviousNotes(owner);
   const [name, choose] = useState("");
   const [goals, setGoals] = useState<Record<string, typeof blank>>({});
@@ -84,7 +93,7 @@ export function PersonalSession({
     };
     setSets([...sets, row]);
     setTimer(Number(rest) > 0 ? { id: row.id, seconds: Number(rest) } : null);
-    form.reset();
+    setDrafts({ ...drafts, [name]: {} });
   }
   async function complete() {
     if (!sets.length || status === "saving" || status === "saved") return;
@@ -170,6 +179,31 @@ export function PersonalSession({
             </Link>
             .
           </p>
+          <SessionControls names={[...added, ...sets.map(s => s.exercise_name)]}
+            count={sets.length + added.reduce((n, exercise) => n + Math.max(0,
+              extraSets - sets.filter(s => s.exercise_name === exercise).length), 0)}
+            onCancel={onCancel} onAdd={move => {
+              setAdded([...added, move.name]);
+              setGoals({ ...goals, [move.name]: { ...(goals[move.name] ?? blank), count: String(extraSets) } });
+              choose(move.name);
+            }} />
+          <div className="my-3 flex flex-wrap gap-2">
+            {added.map(exercise => (
+              <Button type="button" key={exercise} variant={exercise === name ? "default" : "outline"}
+                className="h-auto max-w-full whitespace-normal" onClick={() => choose(exercise)}>
+                {exercise} · {sets.filter(s => s.exercise_name === exercise).length}/{goals[exercise]?.count || "—"}
+              </Button>
+            ))}
+          </div>
+              {timer && (
+                <div className="rounded-xl bg-secondary p-3">
+                  <TrainingClock
+                    key={timer.id}
+                    autoStart
+                    restSeconds={timer.seconds}
+                  />
+                </div>
+              )}
           <label className="font-semibold">
             Exercise
             <select
@@ -257,15 +291,6 @@ export function PersonalSession({
                   onChange={(e) => setRest(e.target.value)}
                 />
               </label>
-              {timer && (
-                <div className="rounded-xl bg-secondary p-3">
-                  <TrainingClock
-                    key={timer.id}
-                    autoStart
-                    restSeconds={timer.seconds}
-                  />
-                </div>
-              )}
               {prior.length < 20 && sets.length < 100 ? (
                 <>
                   <h2 className="text-xl font-bold">
@@ -284,6 +309,8 @@ export function PersonalSession({
                         {["Reps", "Load (kg)", "RPE"][i]}
                         <input
                           name={key}
+                          value={drafts[name]?.[key] ?? ""}
+                          onChange={e => setDrafts({ ...drafts, [name]: { ...drafts[name], [key]: e.target.value } })}
                           className={field}
                           required
                           type="number"

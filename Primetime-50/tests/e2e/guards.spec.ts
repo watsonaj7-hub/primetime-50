@@ -248,3 +248,35 @@ test("planned mobile workout keeps swapped movements, logs actuals and returns t
  await click("Back to my week");
  await expect(first).toHaveValue("Hammer_Curls");
 });
+
+test("extra exercises stay in the current workout and cancellation requires confirmation", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/builder");
+  const click = (name: string) => page.getByRole("button", {name, exact: true}).click();
+  await click("Dumbbells");
+  await click("Build my week");
+  const start = page.locator("#start-0");
+  await start.click();
+  const rows = page.getByRole("checkbox");
+  await expect(rows).toHaveCount(11);
+  await click("Add exercise");
+  const search = page.getByRole("searchbox", { name: "Search exercises" });
+  await expect(search).toBeFocused();
+  await search.fill("barbell cur");
+  await page.getByRole("dialog").getByRole("button", {name: /^Barbell Curl /}).first().click();
+  await expect(rows).toHaveCount(14);
+  const added = page.getByRole("region", {name: "Barbell Curl", exact: true});
+  await expect(added.getByRole("checkbox")).toHaveCount(3);
+  await click("Add exercise");
+  await search.fill("barbell cur");
+  await expect(page.getByRole("dialog").getByRole("button", {name: /Barbell Curl Already in session/})).toBeDisabled();
+  await click("Close");
+  page.once("dialog", dialog => dialog.dismiss());
+  await click("Cancel session");
+  await expect(added).toBeVisible();
+  page.once("dialog", dialog => dialog.accept());
+  await click("Cancel session");
+  await start.click();
+  await expect(rows).toHaveCount(11);
+  await expect(added).toHaveCount(0);
+});

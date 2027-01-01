@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Recovery, PreviousNote, usePreviousNotes } from "@/components/recovery";
 import { checkpointSession, storeSession } from "@/app/session/actions";
 import { createClient } from "@/lib/supabase/browser";
-import { sampleTarget, draftExample } from "@/lib/draft-examples";
+import { SessionControls } from "./session-controls";
+import { extraSlot, sessionTarget } from "@/lib/exercise-search";
+import { draftExample } from "@/lib/draft-examples";
 import type { Slot } from "@/lib/weekly-plan";
 import type { Entry, comparison } from "@/lib/session";
 
@@ -90,6 +92,22 @@ function Clocks({
   );
 }
 
+function exerciseGroup(slot: Slot, added = false) {
+  const key = crypto.randomUUID(),
+    target = sessionTarget(slot, added);
+  return {
+    slot, added,
+    key,
+    target,
+    rows: Array.from({ length: target.count }, (_, i) => ({
+      id: crypto.randomUUID(),
+      exercise_key: key,
+      exercise_name: slot.move.name,
+      set_number: i + 1,
+    })),
+  };
+}
+
 export function PlannedSession({
   plan,
   owner,
@@ -109,23 +127,16 @@ export function PlannedSession({
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     start: Date.now(),
   }));
-  const [groups] = useState(() =>
-    plan.slots.map((slot) => {
-      const key = crypto.randomUUID(),
-        target = sampleTarget(slot);
-      return {
-        slot,
-        key,
-        target,
-        rows: Array.from({ length: target.count }, (_, i) => ({
-          id: crypto.randomUUID(),
-          exercise_key: key,
-          exercise_name: slot.move.name,
-          set_number: i + 1,
-        })),
-      };
-    }),
-  );
+  const [groups, setGroups] = useState(() => plan.slots.map(slot => exerciseGroup(slot)));
+  function addExercise(move: Slot["move"]) {
+    const group = exerciseGroup(extraSlot(move), true);
+    setGroups(current => [...current, group]);
+    requestAnimationFrame(() => {
+      const section = document.getElementById(group.key);
+      section?.focus({ preventScroll: true });
+      section?.scrollIntoView({ block: "start" });
+    });
+  }
   const [fields, setFields] = useState<Record<string, Fields>>({});
   const [entries, setEntries] = useState<Entry[]>([]);
   const [timed, setTimed] = useState<string[]>([]);
@@ -159,7 +170,7 @@ export function PlannedSession({
   const done = entries.length + timed.length;
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
   const warn = notesDirty ||
-    (!stop && (done > 0 || !!busy || Object.keys(fields).length > 0)) ||
+    (!stop && (groups.some(g => g.added) || done > 0 || !!busy || Object.keys(fields).length > 0)) ||
     (!!stop && (!owner || !!timed.length));
   useEffect(() => {
     if (!owner) return;
@@ -357,15 +368,19 @@ export function PlannedSession({
           </p>
           {notes === null && <p>Previous notes could not be loaded.</p>}
           {owner && !history && <p>Previous sets could not be loaded.</p>}
-          {groups.map(({ slot, key, target, rows }) => {
+          <SessionControls names={groups.map(g => g.slot.move.name)} count={total}
+            disabled={!!busy || failed === "finish"} blockAdd={!!edit || !!failed} onAdd={addExercise}
+            checkpointed={!!owner && (entries.length > 0 || !!failed)} onCancel={onBack} />
+          {groups.map(({ slot, key, target, rows, added }) => {
             const name = slot.move.name;
             const delay = rests[key] ?? String(target.rest);
             const validDelay = /^\d+$/.test(delay) && Number(delay) <= 3600;
             return (
               <section
                 key={key}
+                id={key} tabIndex={-1}
                 aria-label={name}
-                className="space-y-3 rounded-2xl border bg-card p-3 sm:p-5"
+                className="scroll-mt-48 space-y-3 rounded-2xl border bg-card p-3 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -374,7 +389,7 @@ export function PlannedSession({
                     </p>
                     <h2 className="text-lg font-bold leading-tight">{name}</h2>
                     <p className="mt-1 text-sm">
-                      {draftExample(slot).split(" · ")[0]}
+                      {added ? target.count + " sets" + (target.work ? " × " + target.work + " sec" : "") : draftExample(slot).split(" · ")[0]}
                     </p>
                   </div>
                   <label className="w-20 shrink-0 text-xs font-semibold">
