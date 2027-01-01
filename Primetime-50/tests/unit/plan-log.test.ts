@@ -54,7 +54,7 @@ it("compares only the latest personal occurrence, independently of prior best", 
   first.weight = 5;
   const data = comparison([historyRecord(3, 80), latest, older]);
   expect(data.previous[first.exercise_name]).toEqual([
-    { number: 1, reps: 8, kg: 5, effort: 7 },
+    { number: 1, reps: 8, kg: 5, effort: 7, date: expect.any(String) },
   ]);
   expect(data.best[0].kg).toBeGreaterThan(5);
 });

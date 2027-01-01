@@ -15,7 +15,7 @@ export function phaseAt(seconds: number, work: number, rest: number, rounds: num
   };
 }
 
-export function TrainingClock({ restSeconds, autoStart = false, initial }: { initial?: number[]; restSeconds?: number; autoStart?: boolean }) {
+export function TrainingClock({ restSeconds, autoStart = false, initial, remaining }: { remaining?: { current: number }; initial?: number[]; restSeconds?: number; autoStart?: boolean }) {
   const single = restSeconds !== undefined;
   const [values, setValues] = useState(initial?.map(String) ?? ["", "", ""]);
   const [elapsed, setElapsed] = useState(0);
@@ -33,6 +33,9 @@ export function TrainingClock({ restSeconds, autoStart = false, initial }: { ini
     return () => clearInterval(id);
   }, [start, running]);
   function reset() { setStart(null); setPaused(false); setElapsed(0); }
+  useEffect(()=>{
+    if(remaining)remaining.current=phase?.left??0;
+  },[remaining,phase?.left]);
   if (single && !valid) return null;
   const left = phase?.left ?? 0;
   return <section className="space-y-3" aria-label={single ? "Rest timer" : "Interval timer"}>

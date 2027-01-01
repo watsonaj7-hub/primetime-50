@@ -1,3 +1,4 @@
+import { recordDay } from "@/lib/history/records";
 import { z } from "zod";
 import { recordedSetSchema } from "@/lib/validation/workout";
 import type { HistoryRecord } from "@/lib/history/records";
@@ -91,6 +92,7 @@ export function comparison(records: HistoryRecord[]) {
       number: number;
       reps: number | null;
       kg: number | null;
+      date: string;
       effort: number | null;
     }[]
   >();
@@ -104,6 +106,7 @@ export function comparison(records: HistoryRecord[]) {
         number: s.set_number,
         reps: s.reps,
         kg: s.weight,
+        date: recordDay(record),
         effort: s.rpe,
       });
       previous.set(s.exercise_name, rows);

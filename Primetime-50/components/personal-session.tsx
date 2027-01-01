@@ -1,8 +1,11 @@
 "use client";
-import { SessionControls } from "./session-controls";
+import { useSessionPause } from "./session-pause";
+import { personalDraft, isBest, lastSet } from "@/lib/session-draft";
+import type { comparison } from "@/lib/session";
+import { ExerciseActions, SessionControls } from "./session-controls";
 import { extraSets } from "@/lib/exercise-search";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { TrainingClock } from "@/components/training-clock";
 import { Recovery, PreviousNote, usePreviousNotes, useExerciseNotes } from "@/components/recovery";
@@ -17,16 +20,17 @@ const field =
 const blank = { count: "", targetReps: "", targetKg: "" };
 export function PersonalSession({
   owner,
-  history,
+  history, previous,
 }: {
   owner?: string;
+  previous?: ReturnType<typeof comparison>["previous"];
   history: { name: string; reps: number; kg: number }[] | null;
 }) {
   const [version, reset] = useState(0);
-  return <PersonalWorkout key={version} owner={owner} history={history} onCancel={() => reset(version + 1)} />;
+  return <PersonalWorkout key={version} owner={owner} history={history} previous={previous} onCancel={() => reset(version + 1)} />;
 }
 
-function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof PersonalSession>[0] & { onCancel: () => void }) {
+function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<typeof PersonalSession>[0] & { onCancel: () => void }) {
   const [added, setAdded] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({});
   const notes = usePreviousNotes(owner);
@@ -46,6 +50,16 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
   const [changed, setChanged] = useState(false);
   const [started, setStarted] = useState(0);
   const [elapsed, setElapsed] = useState(0);
+  const remaining = useRef(0);
+  const pause = useSessionPause(owner,"Personal",null,personalDraft,()=>({
+    name,added,drafts,goals,rest,sets,notes:exerciseNotes.values,elapsed:Date.now()-started,
+    restLeft:timer?remaining.current*1000:0,
+  }), draft=>{
+    choose(draft.name);setAdded(draft.added);setDrafts(draft.drafts);setGoals(draft.goals);
+    setSets(draft.sets);setRest(draft.rest);exerciseNotes.setValues(draft.notes);
+    setElapsed(Math.floor(draft.elapsed/1000));setStarted(Date.now()-draft.elapsed);
+    setTimer(draft.restLeft?{id:crypto.randomUUID(),seconds:Math.ceil(draft.restLeft/1000)}:null);
+  },onCancel);
   useEffect(() => {
     if (!owner) return;
     const { data } = createClient().auth.onAuthStateChange((event, session) => {
@@ -55,28 +69,32 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
     return () => data.subscription.unsubscribe();
   }, [owner]);
   useEffect(() => {
-    if (!started || finished || changed) return;
+    if (!started || finished || changed || pause.paused) return;
     const id = setInterval(
       () => setElapsed(Math.floor((Date.now() - started) / 1000)),
       1000,
     );
     return () => clearInterval(id);
-  }, [started, finished, changed]);
+  }, [started, finished, changed,pause.paused]);
   useEffect(() => {
-    if ((!sets.length && !exerciseNotes.dirty) || finished || changed) return;
+    if ((!sets.length && !exerciseNotes.dirty) || (finished && status!=="retry" && status!=="saving") || (pause.paused && owner) || changed) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [sets, exerciseNotes.dirty, finished, changed]);
+  }, [sets, exerciseNotes.dirty, finished, changed,pause.paused,owner,status]);
   if (changed)
     return (
       <p role="alert">Your account changed. Reload to start a new session.</p>
     );
+  if(pause.panel)return pause.panel;
   const matches = history?.filter((row) => row.name === name);
   const prior = sets.filter((s) => s.exercise_name === name);
+  const last=lastSet(previous,name,prior.length+1);
+  const names=[...added,...sets.map(s=>s.exercise_name)];
+  const reserved=sets.length+added.reduce((n,exercise)=>n+Math.max(0,extraSets-sets.filter(s=>s.exercise_name===exercise).length),0);
   const volume = sets.reduce((n, s) => n + (s.reps ?? 0) * (s.weight ?? 0), 0);
   function log(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -131,7 +149,7 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
     ),
   ].join("\n");
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-3xl space-y-4" inert={pause.busy}>
       <section className="rounded-2xl bg-primary p-5 text-primary-foreground">
         <h1 className="text-3xl font-bold">
           {finished ? "Session summary" : "Personal workout"}
@@ -179,9 +197,8 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
             </Link>
             .
           </p>
-          <SessionControls names={[...added, ...sets.map(s => s.exercise_name)]}
-            count={sets.length + added.reduce((n, exercise) => n + Math.max(0,
-              extraSets - sets.filter(s => s.exercise_name === exercise).length), 0)}
+          {!!started && <div className="mb-3">{pause.button(false)}</div>}
+          <SessionControls names={names} count={reserved}
             onCancel={onCancel} onAdd={move => {
               setAdded([...added, move.name]);
               setGoals({ ...goals, [move.name]: { ...(goals[move.name] ?? blank), count: String(extraSets) } });
@@ -198,7 +215,7 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
               {timer && (
                 <div className="rounded-xl bg-secondary p-3">
                   <TrainingClock
-                    key={timer.id}
+                    key={timer.id} remaining={remaining}
                     autoStart
                     restSeconds={timer.seconds}
                   />
@@ -219,6 +236,18 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
           </label>
           {name && (
             <form key={name} onSubmit={log} className="mt-4 space-y-4">
+              {!prior.length && <ExerciseActions name={name} names={[...names,name]}
+                count={reserved-(added.includes(name)?extraSets:0)} disabled={false}
+                change={move=>{
+                  if(move && (exerciseNotes.values[name]?.trim()||Object.keys(drafts[name]??{}).length) &&
+                    !confirm("Replace "+name+" and clear its draft entries?"))return;
+                  const next=added.filter(e=>e!==name);
+                  setAdded(move?[...next,move.name]:next);
+                  setDrafts({...drafts,[name]:{}});
+                  exerciseNotes.setValues({...exerciseNotes.values,[name]:""});
+                  setGoals({...goals,[name]:blank,...(move?{[move.name]:{...blank,count:String(extraSets)}}:{})});
+                  choose(move?.name??"");
+                }} />}
               {notes === null && <p>Previous notes could not be loaded.</p>}
               <PreviousNote notes={notes} name={name} />
               {owner && !matches && <p>Previous loads could not be checked.</p>}
@@ -299,6 +328,7 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
                     Set {prior.length + 1}
                     {goal.count ? " · Target " + goal.count + " sets" : ""}
                   </h2>
+                  {last && <p className="text-sm">Last session · {last.date} · {last.reps} reps × {last.kg} kg. Edit before logging.</p>}
                   {(goal.targetKg || goal.targetReps) && (
                     <p>
                       Target · {goal.targetReps || "—"} reps ·{" "}
@@ -311,7 +341,7 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
                         {["Reps", "Load (kg)"][i]}
                         <input
                           name={key}
-                          value={drafts[name]?.[key] ?? ""}
+                          value={drafts[name]?.[key] ?? String((key==="reps"?last?.reps:last?.kg)??"")}
                           onChange={e => setDrafts({ ...drafts, [name]: { ...drafts[name], [key]: e.target.value } })}
                           className={field}
                           required
@@ -328,14 +358,15 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
                     Use 0 kg for no external load.
                   </p>
                   {started ? (
-                    <Button type="submit" className="w-full">
+                    <Button key="log" type="submit" className="w-full">
                       Log set
                     </Button>
                   ) : (
                     <Button
                       type="button"
                       className="w-full"
-                      onClick={() => setStarted(Date.now())}
+                      key="start"
+                      onClick={event => { event.preventDefault(); setStarted(Date.now()); }}
                     >
                       Start session
                     </Button>
@@ -362,6 +393,7 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
                 <p>
                   {s.reps} reps · {s.weight} kg
                 </p>
+                {isBest(s,history,sets) && <p className="font-bold text-green-700 dark:text-green-400">★ Personal best · {s.weight} kg × {s.reps}</p>}
                 {history
                   ?.filter(
                     (b) => b.name === s.exercise_name && b.reps === s.reps,
