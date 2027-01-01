@@ -6,7 +6,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { MutationStatus } from "@/components/shared/mutation-status";
-import { equipmentTypes, goals, restrictions, profileSchema, type SavedProfile } from "@/lib/validation/profile";
+import { equipmentTypes, goals, primaryGoals, activities, restrictions, profileSchema, type SavedProfile } from "@/lib/validation/profile";
 import { initialState, type MutationState } from "@/lib/types/mutation";
 import { type OnboardingDraft } from "@/lib/validation/draft";
 
@@ -21,7 +21,7 @@ export function ProfileForm({ profile, draft = null, onboarding = false }: { pro
   const [values, setValues] = useState(draft?.values ?? {
     display_name: profile?.display_name ?? "", date_of_birth: profile?.date_of_birth ?? "", sex: profile?.sex ?? "not_specified", unit_system: profile?.unit_system ?? "metric",
     height_cm: profile?.height_cm?.toString() ?? "", weight_kg: profile?.weight_kg?.toString() ?? "", waist_cm: profile?.waist_cm?.toString() ?? "",
-    fitness_level: profile?.fitness_level ?? "", primary_goal: profile?.primary_goal ?? "", secondary_goal: profile?.secondary_goal ?? "",
+    daily_activity: profile?.daily_activity ?? "", fitness_level: profile?.fitness_level ?? "", primary_goal: profile?.primary_goal ?? "", secondary_goal: profile?.secondary_goal ?? "",
     training_days_per_week: profile?.training_days_per_week?.toString() ?? "", preferred_session_minutes: profile?.preferred_session_minutes?.toString() ?? "", training_location: profile?.training_location ?? "",
     health_status: profile?.health_status ?? "not_reviewed", health_notes: profile?.health_notes ?? ""
   });
@@ -45,14 +45,14 @@ export function ProfileForm({ profile, draft = null, onboarding = false }: { pro
     return () => clearTimeout(timer);
   }, [onboarding, profile, saved, step, values, equipment, healthRestrictions]);
   const update = (key: keyof typeof values, value: string) => setValues(current => ({ ...current, [key]: value }));
-  const input = (key: keyof typeof values, label: string, type = "text", min?: number, max?: number) => <label className="block space-y-2" key={key}><span className="font-semibold">{label}</span><Input name={key} type={type} min={min} max={max} step={type === "number" ? "any" : undefined} value={values[key]} onChange={event => update(key, event.target.value)} /></label>;
-  const select = (key: keyof typeof values, label: string, options: readonly string[], optional = false) => <label className="block space-y-2" key={key}><span className="font-semibold">{label}</span><Select name={key} value={values[key]} onChange={event => update(key, event.target.value)}><option value="">{optional ? "None" : "Choose an option"}</option>{options.map(value => <option key={value} value={value}>{title(value)}</option>)}</Select></label>;
+  const input = (key: keyof typeof values, label: string, type = "text", min?: number, max?: number) => <label className="block space-y-2" key={key}><span className="font-semibold">{label}</span><Input name={key} type={type} min={min} max={max} step={type === "number" ? "any" : undefined} value={values[key] ?? ""} onChange={event => update(key, event.target.value)} /></label>;
+  const select = (key: keyof typeof values, label: string, options: readonly string[], optional = false) => <label className="block space-y-2" key={key}><span className="font-semibold">{label}</span><Select name={key} value={values[key] ?? ""} onChange={event => update(key, event.target.value)}><option value="">{optional ? "None" : "Choose an option"}</option>{options.map(value => <option key={value} value={value}>{title(value)}</option>)}</Select></label>;
   const checked = (label: string, options: readonly string[], selected: string[], change: (v: string[]) => void) => <fieldset className="rounded-[8px] border p-4 md:col-span-2"><legend className="px-2 font-semibold">{label}</legend><div className="grid gap-3 sm:grid-cols-2">{options.map(value => <label key={value} className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={selected.includes(value)} onChange={e => change(e.target.checked ? [...selected, value] : selected.filter(item => item !== value))} />{title(value)}</label>)}</div></fieldset>;
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || saved) return;
-    const parsed = profileSchema.safeParse({ ...values, height_cm: values.height_cm ? Number(values.height_cm) : NaN, weight_kg: values.weight_kg ? Number(values.weight_kg) : NaN, waist_cm: values.waist_cm ? Number(values.waist_cm) : null, training_days_per_week: values.training_days_per_week ? Number(values.training_days_per_week) : NaN, preferred_session_minutes: values.preferred_session_minutes ? Number(values.preferred_session_minutes) : NaN, secondary_goal: values.secondary_goal || null, equipment, health_restrictions: healthRestrictions });
+    const parsed = profileSchema.safeParse({ ...values, daily_activity: values.daily_activity || null, height_cm: values.height_cm ? Number(values.height_cm) : NaN, weight_kg: values.weight_kg ? Number(values.weight_kg) : NaN, waist_cm: values.waist_cm ? Number(values.waist_cm) : null, training_days_per_week: values.training_days_per_week ? Number(values.training_days_per_week) : NaN, preferred_session_minutes: values.preferred_session_minutes ? Number(values.preferred_session_minutes) : NaN, secondary_goal: values.secondary_goal || null, equipment, health_restrictions: healthRestrictions });
     if (!parsed.success) {
       setState({ status: "error", message: "Please check your entries. You can go back to edit any step.", fields: parsed.error.flatten().fieldErrors });
       return;
@@ -81,7 +81,8 @@ export function ProfileForm({ profile, draft = null, onboarding = false }: { pro
         <p className="text-sm text-muted-foreground md:col-span-2">Use cm and kg for these inputs. Your preferred display units are saved for future tracking screens.</p>
       </div>}
       {show(1) && <div className="grid gap-4 md:grid-cols-2">
-        {select("fitness_level", "Fitness level", ["beginner", "returning", "consistent"])}{select("primary_goal", "Primary goal", goals)}{select("secondary_goal", "Secondary goal (optional)", goals, true)}
+        {select("fitness_level", "Fitness level", ["beginner", "returning", "consistent"])}{select("primary_goal", "Primary goal", primaryGoals)}{select("secondary_goal", "Secondary goal (optional)", goals, true)}
+        {select("daily_activity", "Daily activity outside workouts (optional)", activities, true)}
         {select("training_location", "Training location", ["home", "gym", "both"])}{input("training_days_per_week", "Training days per week", "number", 1, 7)}{input("preferred_session_minutes", "Session duration (minutes)", "number", 10, 120)}
       </div>}
       {show(2) && <div className="grid gap-4 md:grid-cols-2">

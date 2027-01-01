@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 export const goals = ["fat_loss", "muscle_gain", "strength", "mobility", "general_fitness"] as const;
+export const primaryGoals = [...goals,"body_recomposition"] as const;
+export const activities = ["mostly_seated","on_my_feet","physical_work"] as const;
 export const equipmentTypes = ["bodyweight", "chair", "wall", "mat", "dumbbells", "barbell", "bench", "resistance_bands", "cable_machine", "machines", "kettlebell", "treadmill", "bike", "pool", "step", "rail", "box", "sled"] as const;
 export const restrictions = ["knee_pain", "shoulder_pain", "back_pain", "balance_risk", "wrist_pain", "hip_pain", "achilles_pain", "grip_injury", "abdominal_strain", "pain_lying_flat", "medical_clearance"] as const;
 
@@ -21,7 +23,8 @@ export const profileSchema = z.object({
   weight_kg: z.number().finite().min(25).max(350),
   waist_cm: z.number().finite().min(30).max(250).nullable(),
   fitness_level: z.enum(["beginner", "returning", "consistent"]),
-  primary_goal: z.enum(goals),
+  primary_goal: z.enum(primaryGoals),
+  daily_activity: z.enum(activities).nullish(),
   secondary_goal: z.enum(goals).nullable(),
   training_days_per_week: z.number().int().min(1).max(7),
   preferred_session_minutes: z.number().int().min(10).max(120),

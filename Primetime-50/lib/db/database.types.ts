@@ -13,7 +13,7 @@ type ProfileRow = {
   display_name: string | null; date_of_birth: string | null; sex: string | null;
   unit_system: string; created_at: string; updated_at: string;
   height_cm: number | null; weight_kg: number | null; waist_cm: number | null;
-  fitness_level: string | null; primary_goal: string | null; secondary_goal: string | null;
+  fitness_level: string | null; primary_goal: string | null; daily_activity:string|null; secondary_goal: string | null;
   training_days_per_week: number | null; preferred_session_minutes: number | null;
   training_location: string | null; reviewed_context_revision: number; onboarding_completed_at: string | null;
 };
@@ -37,7 +37,8 @@ export type Database = {
       generated_provider_activations: Table<{ id: string; status: string; reviewer_name: string | null; reviewer_role: string | null; approved_at: string | null; model: string; price_review_reference: string; reserve_microusd: number; daily_budget_microusd: number; user_daily_calls: number; min_interval_seconds: number }, never>;
       generated_workout_requests: Table<{ user_id: string; request_id: string; policy_version_id: string; activation_id: string; context_revision: number; context: Json; reserved_microusd: number; created_at: string; state: string }, never>;
       generated_workout_plans: Table<{ id: string; user_id: string; request_id: string; policy_version_id: string; created_at: string; selection: Json; provenance: Json }, never>;
-      nutrition_entries: Table<{ id:string; user_id:string; kind:string; logged_on:string; timezone:string; description:string|null; protein_tenths:number|null; water_ml:number|null; revision:number; created_at:string; updated_at:string }, never>;
+      nutrition_cards: Table<{user_id:string;slot:string;basis?:string|null;details:Json},{user_id:string;slot:string;basis?:string|null;details:Json}>;
+      nutrition_entries: Table<{meal_slot:string|null;kcal:number|null;carb_tenths:number|null;fat_tenths:number|null; id:string; user_id:string; kind:string; logged_on:string; timezone:string; description:string|null; protein_tenths:number|null; water_ml:number|null; revision:number; created_at:string; updated_at:string }, never>;
       workout_logs: Table<WorkoutLogRow, { user_id: string } & Partial<WorkoutLogRow>>;
       exercise_set_logs: Omit<Table<SetLogRow, { user_id: string; workout_log_id: string; set_number: number } & Partial<SetLogRow>>, "Relationships"> & { Relationships: [{ foreignKeyName: "set_log_owner"; columns: ["user_id", "workout_log_id"]; isOneToOne: false; referencedRelation: "workout_logs"; referencedColumns: ["user_id", "id"] }] };
       profiles: Table<ProfileRow, { user_id: string } & Partial<Omit<ProfileRow, "user_id">>>;
@@ -52,6 +53,7 @@ export type Database = {
       reserve_generated_workout: { Args: { owner_id: string; request_id: string }; Returns: Json };
       finish_generated_workout: { Args: { owner_id: string; request_id: string; selection: Json }; Returns: Json };
       fail_generated_workout: { Args: { owner_id: string; request_id: string }; Returns: undefined };
+      nutrition_week: { Args: {start_day:string;zone_name:string}; Returns: {day:string;meals:number;kcal:number|null;protein:number;carbs:number|null;fat:number|null;water:number}[] };
       read_nutrition_day: { Args: { payload: Json }; Returns: Json };
       mutate_nutrition_record: { Args: { payload: Json }; Returns: Json };
       reviewed_workout_availability: { Args: Record<string, never>; Returns: Json };

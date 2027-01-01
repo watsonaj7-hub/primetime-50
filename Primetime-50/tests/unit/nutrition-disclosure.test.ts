@@ -22,7 +22,7 @@ async function renderedNutrition() {
 it("describes owned target-free nutrition logging without calling it sample content or claiming connected acceptance", async () => {
   const html = await renderedNutrition();
   expect(html).not.toContain("Nutrition, coach and exercise library panels contain sample content.");
-  expect(html).toContain("Nutrition logs use your entered meals, protein and water, without personalised targets. Saving requires configured account services.");
+  expect(html).toContain("Nutrition totals use your saved meals and water. Daily goals are optional and set by you. Saving requires configured account services.");
   expect(html).toContain("Nutrition log");
   expect(html).not.toContain("1,920");
   expect(account.createClient).not.toHaveBeenCalled();

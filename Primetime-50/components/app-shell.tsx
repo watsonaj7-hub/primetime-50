@@ -28,7 +28,7 @@ export async function AppShell({ children, showOverview = true }: { children: Re
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}
         {showOverview && <details className="mt-6 text-sm leading-6 text-muted-foreground">
           <summary className="cursor-pointer font-semibold">About tracking and exercise guidance</summary>
-          <p>Nutrition logs use your entered meals, protein and water, without personalised targets. Saving requires configured account services.</p>
+          <p>Nutrition totals use your saved meals and water. Daily goals are optional and set by you. Saving requires configured account services.</p>
           <p>General chat is unavailable; public exercise guidance is withheld pending review.</p>
           <p>History uses saved workout records; body measurements use your dated entries.</p>
           <p>Reviewed workouts require supported saved information and approved content.</p>
