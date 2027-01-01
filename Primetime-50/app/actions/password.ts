@@ -20,7 +20,7 @@ export async function requestReset(_:MutationState, form:FormData):Promise<Mutat
     const {error} = await client.auth.resetPasswordForEmail(email.data,{
       redirectTo: recoveryOrigin()+"/auth/recover"
     });
-    if (error?.status === 429) return failure("Too many requests. Wait a few minutes before trying again.");
+    if (error?.status === 429) return failure("We’ve reached the email limit for password resets. Please try again in an hour.");
     if (error && (!error.status || error.status >= 500)) return failure(offline);
     return sent;
   } catch { return failure(offline); }
