@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TrainingClock } from "@/components/training-clock";
-import { Recovery, PreviousNote, usePreviousNotes } from "@/components/recovery";
+import { Recovery, PreviousNote, usePreviousNotes, useExerciseNotes } from "@/components/recovery";
 import { storeSession } from "@/app/session/actions";
 import moves from "@/lib/movements.json";
 import { createClient } from "@/lib/supabase/browser";
@@ -30,6 +30,7 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
   const [added, setAdded] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({});
   const notes = usePreviousNotes(owner);
+  const exerciseNotes = useExerciseNotes();
   const [name, choose] = useState("");
   const [goals, setGoals] = useState<Record<string, typeof blank>>({});
   const goal = goals[name] ?? blank;
@@ -62,14 +63,14 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
     return () => clearInterval(id);
   }, [started, finished, changed]);
   useEffect(() => {
-    if (!sets.length || status === "saved" || changed) return;
+    if ((!sets.length && !exerciseNotes.dirty) || finished || changed) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [sets, status, changed]);
+  }, [sets, exerciseNotes.dirty, finished, changed]);
   if (changed)
     return (
       <p role="alert">Your account changed. Reload to start a new session.</p>
@@ -89,7 +90,7 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
       set_number: prior.length + 1,
       reps: Number(data.get("reps")),
       weight: Number(data.get("kg")),
-      rpe: Number(data.get("rpe")),
+      rpe: null,
     };
     setSets([...sets, row]);
     setTimer(Number(rest) > 0 ? { id: row.id, seconds: Number(rest) } : null);
@@ -126,8 +127,7 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
         s.reps +
         " reps · " +
         s.weight +
-        " kg · RPE " +
-        s.rpe,
+        " kg",
     ),
   ].join("\n");
   return (
@@ -291,6 +291,8 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
                   onChange={(e) => setRest(e.target.value)}
                 />
               </label>
+              {exerciseNotes.field(name)}
+              <p className="text-sm">One note covers all sets. {owner ? "Select Save notes after finishing" : "Download after finishing"} to keep notes for logged exercises.</p>
               {prior.length < 20 && sets.length < 100 ? (
                 <>
                   <h2 className="text-xl font-bold">
@@ -303,10 +305,10 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
                       {goal.targetKg || "—"} kg
                     </p>
                   )}
-                  <div className="grid grid-cols-3 gap-2">
-                    {["reps", "kg", "rpe"].map((key, i) => (
+                  <div className="grid grid-cols-2 gap-2">
+                    {["reps", "kg"].map((key, i) => (
                       <label key={key} className="text-sm font-semibold">
-                        {["Reps", "Load (kg)", "RPE"][i]}
+                        {["Reps", "Load (kg)"][i]}
                         <input
                           name={key}
                           value={drafts[name]?.[key] ?? ""}
@@ -315,16 +317,15 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
                           required
                           type="number"
                           inputMode={i === 0 ? "numeric" : "decimal"}
-                          min={i === 2 ? 1 : 0}
-                          max={[100, 10000, 10][i]}
-                          step={[1, 0.01, 0.1][i]}
+                          min={0}
+                          max={[100, 10000][i]}
+                          step={[1, 0.01][i]}
                         />
                       </label>
                     ))}
                   </div>
                   <p className="text-sm">
-                    Enter actual values. Use 0 kg for no external load. Rate
-                    effort from 1 to 10.
+                    Use 0 kg for no external load.
                   </p>
                   {started ? (
                     <Button type="submit" className="w-full">
@@ -359,7 +360,7 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
                   {s.exercise_name} · Set {s.set_number}
                 </strong>
                 <p>
-                  {s.reps} reps · {s.weight} kg · RPE {s.rpe}
+                  {s.reps} reps · {s.weight} kg
                 </p>
                 {history
                   ?.filter(
@@ -407,7 +408,7 @@ function PersonalWorkout({ owner, history, onCancel }: Parameters<typeof Persona
           )}
         </section>
       )}
-      {finished && <Recovery summary={summary} session={finished.id} owner={owner} names={sets.map(s=>s.exercise_name)} />}
+      {finished && <Recovery initialNotes={exerciseNotes.values} summary={summary} session={finished.id} owner={owner} names={sets.map(s=>s.exercise_name)} />}
     </div>
   );
 }

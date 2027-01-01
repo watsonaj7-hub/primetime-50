@@ -10,7 +10,7 @@ export const personalSchema = z
     sets: z
       .array(
         recordedSetSchema.refine(
-          (s) => s.reps !== null && s.weight !== null && s.rpe !== null,
+          (s) => s.reps !== null && s.weight !== null,
         ),
       )
       .min(1)

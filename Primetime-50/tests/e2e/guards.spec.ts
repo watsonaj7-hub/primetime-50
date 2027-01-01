@@ -116,9 +116,11 @@ test("mobile personal session records actuals, auto-rest, undo and recovery expo
  await page.getByLabel(/Automatic rest/).fill("60");
  await click("Start session");
  async function record(){
-   for(const [label,n] of [["Reps","8"],["Load (kg)","12.5"],["RPE","7"]])await page.getByLabel(label,{exact:true}).last().fill(n);
+   for(const [label,n] of [["Reps","8"],["Load (kg)","12.5"]])await page.getByLabel(label,{exact:true}).last().fill(n);
    await click("Log set");
  }
+ await expect(page.getByLabel("RPE")).toHaveCount(0);
+ await page.getByLabel("Barbell Curl · optional note").fill("Grip");
  await record();
  await expect(page.getByRole("timer")).toHaveText(/00:5[0-9]/);
  await click("Pause");await click("Undo last set");await record();
@@ -127,8 +129,10 @@ test("mobile personal session records actuals, auto-rest, undo and recovery expo
  await click("Fresh");
  const download=page.waitForEvent("download");await click("Download session notes");
  const content=await (await import("node:fs/promises")).readFile(await (await download).path(),"utf8");
- expect(content).toContain("8 reps · 12.5 kg · RPE 7");
+ expect(content).toContain("8 reps · 12.5 kg");
  expect(content).toContain("Recovery check-in: Fresh");
+ expect(content).toContain("Barbell Curl · Grip");
+ expect(content).not.toContain("RPE");
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
@@ -217,7 +221,7 @@ test("planned mobile workout keeps swapped movements, logs actuals and returns t
  await tick.click();
  await expect(tick).not.toBeChecked();
  await expect(rest).toHaveText("00:00");
- for(const [label,n] of [["reps","7"],["kg","12"],["RPE","6"]])await page.getByLabel("Hammer Curls set 2 "+label).fill(n);
+ for(const [label,n] of [["reps","7"],["kg","12"]])await page.getByLabel("Hammer Curls set 2 "+label).fill(n);
  await tick.click();
  await expect(tick).toBeChecked();
  await expect(tick).toHaveClass(/bg-green-500/);
@@ -242,7 +246,7 @@ test("planned mobile workout keeps swapped movements, logs actuals and returns t
  const download=page.waitForEvent("download");
  await click("Download session notes");
  const text=await (await import("node:fs/promises")).readFile(await (await download).path(),"utf8");
- expect(text).toContain("Hammer Curls #2 · 7 reps · 13 kg · RPE 6");
+ expect(text).toContain("Hammer Curls #2 · 7 reps · 13 kg");
  expect(text).toContain("Round 1 complete");
  page.once("dialog",d=>d.accept());
  await click("Back to my week");

@@ -33,7 +33,7 @@ const historyRecord = z.discriminatedUnion("record_mode", [
   const sets = r.exercise_set_logs;
   let invalid = r.completed !== (r.completed_at !== null) || (r.completed_at !== null && instantMicros(r.completed_at) < instantMicros(r.performed_at)) ||
     new Set(sets.map(s => s.id)).size !== sets.length || new Set(sets.map(s => `${s.exercise_key}:${s.set_number}`)).size !== sets.length ||
-    (r.completed && (!sets.length || sets.some(s => s.reps === null || s.weight === null || s.rpe === null)));
+    (r.completed && (!sets.length || sets.some(s => s.reps === null || s.weight === null || (r.record_mode === "reviewed" && s.rpe === null))));
   if (r.record_mode === "reviewed") {
     const snapshot = r.prescription_snapshot;
     const exercises = snapshot.prescription.exercises;

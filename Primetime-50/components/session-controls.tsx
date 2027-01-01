@@ -29,7 +29,7 @@ export function SessionControls({ names, count, disabled, blockAdd, onAdd, onCan
       </Button>
       <Button type="button" variant="outline" disabled={disabled} onClick={() => {
         const detail = checkpointed
-          ? "Saved sets will stay as an incomplete record."
+          ? "Saved sets will stay as an incomplete record. Unsaved notes will be lost."
           : "Unsaved entries will be lost.";
         if (window.confirm("Cancel session? " + detail + " This workout won’t count as complete. You’ll need to start again.")) onCancel();
       }}>Cancel session</Button>

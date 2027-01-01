@@ -29,16 +29,29 @@ export function PreviousNote({ notes, name }: { notes?: RecoveryNote[] | null; n
   </aside>;
 }
 
-export function Recovery({ summary, owner, session, names, reopen=false, onDirty }: {
-  summary:string; owner?:string; session:string; names:string[]; reopen?:boolean; onDirty?:(dirty:boolean)=>void;
+export function useExerciseNotes() {
+  const [values, setValues] = useState<Record<string,string>>({});
+  function field(name: string, disabled = false) {
+    return <label className="block text-sm font-semibold">{name} · optional note
+      <textarea rows={2} maxLength={600} disabled={disabled}
+        className="mt-1 block w-full rounded-lg border bg-background p-2 text-base font-normal"
+        value={values[name] ?? ""} placeholder="e.g. Try a narrower grip next time"
+        onChange={e => setValues({...values, [name]: e.target.value})} />
+    </label>;
+  }
+  return { values, field, dirty: Object.values(values).some(value => value.trim()) };
+}
+
+export function Recovery({ initialNotes = {}, summary, owner, session, names, reopen=false, onDirty }: {
+  initialNotes?: Record<string,string>; summary:string; owner?:string; session:string; names:string[]; reopen?:boolean; onDirty?:(dirty:boolean)=>void;
 }) {
   const router = useRouter();
   const exercises = [...new Set(names)];
   const [feel, setFeel] = useState("");
   const [note, setNote] = useState("");
-  const [specific, setSpecific] = useState<Record<string,string>>({});
+  const [specific, setSpecific] = useState(initialNotes);
   const [state,setState] = useState<"loading"|"unavailable"|"idle"|"saving"|"saved"|"failed">(reopen && owner?"loading":"idle");
-  const [dirty,setDirty] = useState(false);
+  const [dirty,setDirty] = useState(() => exercises.some(name => initialNotes[name]?.trim()));
   useEffect(()=>{
     if (!reopen || !owner) return;
     let active=true;
@@ -102,7 +115,10 @@ export function Recovery({ summary, owner, session, names, reopen=false, onDirty
           onChange={e=>{change();setNote(e.target.value)}}/>
       </label>
       <p className="text-sm">{owner?"Your session note and recovery rating will appear with each exercise you logged. Saving returns you to Home. Download a copy first if you want one.":"Guest notes are download only. Sign in before your next workout to save notes."}</p>
-      {exercises.map(name=><label key={name} className="block text-sm font-semibold">{name} · optional note
+      {!reopen && payload.exercises.filter(e => e.text.trim()).map(e =>
+        <p key={e.name} className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]"><strong>{e.name}</strong> · {e.text}</p>
+      )}
+      {reopen && exercises.map(name=><label key={name} className="block text-sm font-semibold">{name} · optional note
         <textarea rows={2} maxLength={600} className="mt-1 block w-full rounded-lg border bg-background p-2 text-base font-normal" value={specific[name]??""}
           onChange={e=>{change();setSpecific({...specific,[name]:e.target.value})}}/>
       </label>)}
