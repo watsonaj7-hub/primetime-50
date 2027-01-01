@@ -117,8 +117,28 @@ await click("Search foods")
 const packaged=await p.getByRole("button",{name:/weet.bix/i}).first().waitFor().then(()=>true,()=>false)
 console.log("PF_PACKAGED",packaged)
 await click("Barcode")
-await p.getByLabel("Find food").fill("3017620422003")
-await click("Search foods")
+stage="camera"
+// Feed a synthetic EAN-13 through a local video stream. No physical camera access.
+await p.evaluate(()=>{
+ const canvas=document.createElement("canvas")
+ canvas.width=600;canvas.height=300
+ const ctx=canvas.getContext("2d")
+ const L=["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"]
+ const invert=s=>s.replace(/[01]/g,c=>c==="0"?"1":"0")
+ const bits="101"+Array.from("017620",(d,i)=>"LLGGGL"[i]==="L"?L[d]:invert(L[d]).split("").reverse().join("")).join("")+"01010"+Array.from("422003",d=>invert(L[d])).join("")+"101"
+ navigator.mediaDevices.getUserMedia=async()=>{
+  const stream=canvas.captureStream(10)
+  const timer=setInterval(()=>{
+   ctx.fillStyle="white";ctx.fillRect(0,0,600,300);ctx.fillStyle="black"
+   Array.from(bits,(v,i)=>{if(v==="1")ctx.fillRect(60+i*5,20,5,260)})
+   if(!stream.active)clearInterval(timer)
+  },100)
+  return stream
+ }
+})
+await click("Scan barcode")
+await expect(p.getByLabel("Find food")).toHaveValue("3017620422003")
+console.log("PF_CAMERA_EAN13_OK")
 const barcode=await p.getByRole("button",{name:/3017620422003/}).first().waitFor().then(()=>true,()=>false)
 console.log("PF_BARCODE",barcode)
 await click("Discard unsaved changes")

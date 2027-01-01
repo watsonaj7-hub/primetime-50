@@ -110,7 +110,8 @@ export function FoodSearch({ add }: { add: (f: Serving) => void }) {
     setText(code);
     void search("barcode", code);
   });
-  const valid = Number(amount) > 0 && Number(amount) <= 10000;
+  const [unit, setUnit] = useState("g");
+  const valid = /^\d+(\.\d+)?$/.test(amount) && Number(amount) > 0 && Number(amount) <= 10000;
   const scaled = selected && valid ? portion(selected, Number(amount) / 100) : null;
   return (
     <section className="space-y-3 rounded-xl border p-3">
@@ -201,6 +202,7 @@ export function FoodSearch({ add }: { add: (f: Serving) => void }) {
               onClick={() => {
                 select(f);
                 setAmount("100");
+                setUnit("g");
                 setStatus("");
               }}
             >
@@ -220,6 +222,19 @@ export function FoodSearch({ add }: { add: (f: Serving) => void }) {
             {mode === "common" ? "Serving (g)" : "Serving (g or mL as labelled)"}
             <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
+          {mode !== "common" && (
+            <label className="block">
+              Label basis
+              <select
+                className="ml-2 rounded-lg bg-background border p-2"
+                value={unit}
+                onChange={(e) => setUnit(e.target.value)}
+              >
+                <option value="g">Per 100 g</option>
+                <option value="mL">Per 100 mL</option>
+              </select>
+            </label>
+          )}
           {scaled ? (
             <p>
               {scaled.kcal} kcal · {scaled.protein} g protein · {scaled.carbs} g carbs · {scaled.fat} g fat
@@ -234,12 +249,7 @@ export function FoodSearch({ add }: { add: (f: Serving) => void }) {
               if (scaled) {
                 add({
                   ...scaled,
-                  name:
-                    selected.name.slice(0, 260) +
-                    " (" +
-                    Number(amount) +
-                    (mode === "common" ? " g" : " g/mL") +
-                    ")",
+                  name: selected.name.slice(0, 260) + " (" + Number(amount) + " " + unit + ")",
                 });
                 select(undefined);
                 setResults([]);

@@ -1,6 +1,7 @@
 "use client";
 import { Daily, GoalEditor, useCards } from "./nutrition-summary";
 import { MealBuilder } from "./meal-builder";
+import { nutritionQuery } from "@/lib/validation/nutrition";
 import { shiftDate } from "@/lib/nutrition/food";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -51,7 +52,7 @@ export function NutritionView({
           <p className="text-muted-foreground">Track your meals and water against your own daily goals.</p>
         </CardHeader>
         <CardContent className="space-y-4" aria-busy={s.busy}>
-          {s.day && (
+          {nutritionQuery.safeParse({ day: s.day, timezone: s.timezone }).success && (
             <div className="flex items-center justify-between gap-2">
               <Button
                 variant="outline"

@@ -79,7 +79,12 @@ export function MealBuilder({
       return;
     }
     const name =
-      !d.description || d.description === ingredients[0]?.name
+      !d.description ||
+      d.description ===
+        ingredients
+          .map((i) => i.name)
+          .join(" + ")
+          .slice(0, 300)
         ? items
             .map((i) => i.name)
             .join(" + ")
@@ -113,7 +118,9 @@ export function MealBuilder({
     }
     if (!ingredients.length && (d.description || d.amount || d.kcal || d.carbs || d.fat)) {
       try {
-        update([current(), f], 1);
+        const first = current();
+        update([first, f], 1);
+        c.edit("description", (first.name + " + " + f.name).slice(0, 300));
       } catch {
         setInfo("Finish or clear the manual entry before adding a food.");
       }
