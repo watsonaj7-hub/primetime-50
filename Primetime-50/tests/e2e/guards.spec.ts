@@ -225,6 +225,11 @@ test("planned mobile workout keeps swapped movements, logs actuals and returns t
  await tick.click();
  await expect(tick).toBeChecked();
  await expect(tick).toHaveClass(/bg-green-500/);
+ await click("Pause session");
+ await expect(page.getByRole("timer")).toHaveCount(0);
+ await click("Resume session");
+ await expect(tick).toBeChecked();
+ await expect(page.getByLabel("Hammer Curls set 2 kg")).toHaveValue("12");
  await expect(rest).toHaveText(/01:2[78]/);
  await expect(elapsed).not.toHaveText("00:00");
  await tick.click();

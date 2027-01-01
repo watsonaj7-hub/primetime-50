@@ -4,6 +4,7 @@ import { type Json } from "@/lib/types";
 
 export type RecoveryNote = { exercise_name: string; feeling: string; session_note: string; exercise_note: string; created_at: string };
 type RecoveryRow = RecoveryNote & { user_id: string; session_id: string };
+type PauseRow = {user_id:string;slot:string;plan_id:string|null;token:string;snapshot:Json};
 type WeekRow = { user_id:string; plan_id:string; sessions:Json; completed:string[] };
 type ReadinessRow = { user_id: string; logged_on: string; sleep: string; energy: string; soreness: string; discomfort: boolean };
 type ProfileRow = {
@@ -24,6 +25,7 @@ type Table<Row, Insert> = { Row: Row; Insert: Insert; Update: Partial<Insert>; R
 export type Database = {
   public: {
     Tables: {
+      paused_sessions: Table<PauseRow, PauseRow>;
       training_weeks: Table<WeekRow, WeekRow>;
       recovery_notes: Table<RecoveryRow, Omit<RecoveryRow,"created_at">>;
       daily_readiness: Table<ReadinessRow, ReadinessRow>;

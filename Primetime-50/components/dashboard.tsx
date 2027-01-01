@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, CalendarDays, BookOpen, HeartPulse, ChartNoAxesColumn, Utensils, UserRound, Timer, Dumbbell, Check, Play, Sparkles } from "lucide-react";
 import { dayKey, weekSummary, type Activity } from "@/lib/dashboard";
 import { CheckIn } from "./check-in";
+import { PausedLinks } from "./session-pause";
 
 type Profile={name:string;goal:string;days:number;minutes:number;location:string;kg:number};
 const actions=[
@@ -38,6 +39,7 @@ export function Dashboard({owner,profile,activity,plan}:{plan?:SavedWeek|null;ow
     </div>
     <div className="dash-grid">
       <section className="training-hero">
+        {owner && <PausedLinks key={owner} owner={owner} plan={plan} />}
         {plan ? <>
           <p className="kicker"><span/>My weekly plan · {plan.completed.length}/{plan.sessions.length} complete</p>
           <h2>{next?next.day:"Week complete"}</h2>

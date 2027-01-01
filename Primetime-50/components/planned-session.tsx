@@ -9,7 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Recovery, PreviousNote, usePreviousNotes, useExerciseNotes } from "@/components/recovery";
 import { checkpointSession, storeSession } from "@/app/session/actions";
 import { createClient } from "@/lib/supabase/browser";
-import { SessionControls } from "./session-controls";
+import moves from "@/lib/movements.json";
+import { plannedDraft, lastSet, isBest } from "@/lib/session-draft";
+import { useSessionPause } from "./session-pause";
+import { SessionControls, ExerciseActions } from "./session-controls";
 import { extraSlot, sessionTarget } from "@/lib/exercise-search";
 import { draftExample } from "@/lib/draft-examples";
 import type { Slot } from "@/lib/weekly-plan";
@@ -122,11 +125,12 @@ export function PlannedSession({
   previous?: ReturnType<typeof comparison>["previous"];
   onBack: () => void;
 }) {
-  const [session] = useState(() => ({
+  const [session, setSession] = useState(() => ({
     id: crypto.randomUUID(),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     start: Date.now(),
   }));
+  const [start,setStart] = useState(session.start);
   const [groups, setGroups] = useState(() => plan.slots.map(slot => exerciseGroup(slot)));
   function addExercise(move: Slot["move"]) {
     const group = exerciseGroup(extraSlot(move), true);
@@ -170,6 +174,28 @@ export function PlannedSession({
   const [seconds, setSeconds] = useState(0);
   const done = entries.length + timed.length;
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
+  const pause = useSessionPause(owner && savedWeek ? owner : undefined, plan.day, savedWeek?.id ?? null, plannedDraft, () => {
+    const now = Date.now();
+    return {id:session.id, timezone:session.timezone, start:session.start, elapsed:now-start,
+      sets:entries, revision, fields, timed, rests, notes:exerciseNotes.values, restLeft:Math.max(0,rest-now),
+      work:work && {key:work.key,left:Math.max(0,work.end-now)},
+      groups:groups.map(g=>({key:g.key,added:g.added,ids:g.rows.map(r=>r.id),
+        moveId:g.slot.move.id,minutes:g.slot.minutes,style:g.slot.style}))};
+  }, draft=>{
+    const now=Date.now();
+    const restored=draft.groups.map(g=>{
+      const move=moves.find(m=>m.id===g.moveId)!;
+      const slot={move,minutes:g.minutes,style:g.style};
+      return {slot,key:g.key,added:g.added,target:sessionTarget(slot,g.added),
+        rows:g.ids.map((id,i)=>({id,exercise_key:g.key,exercise_name:move.name,set_number:i+1}))};
+    });
+    setGroups(restored);setSession({id:draft.id,timezone:draft.timezone,start:draft.start});
+    setStart(now-draft.elapsed);setFields(draft.fields);setEntries(draft.sets);setTimed(draft.timed);
+    setRevision(draft.revision);setRests(draft.rests);exerciseNotes.setValues(draft.notes);
+    setRest(draft.restLeft ? now+draft.restLeft : 0);
+    setWork(draft.work ? {key:draft.work.key,end:now+draft.work.left}:null);
+    setSeconds(Math.ceil((draft.work?.left??0)/1000));
+  },onBack);
   const warn = notesDirty ||
     (!stop && (exerciseNotes.dirty || groups.some(g => g.added) || done > 0 || !!busy || Object.keys(fields).length > 0)) ||
     (!!stop && (!owner || !!timed.length));
@@ -181,25 +207,30 @@ export function PlannedSession({
     return () => data.subscription.unsubscribe();
   }, [owner]);
   useEffect(() => {
-    if (!warn || changed) return;
+    if (!warn || changed || (pause.paused && owner && savedWeek)) return;
     function alertLeave(event: BeforeUnloadEvent) {
       event.preventDefault();
       event.returnValue = true;
     }
     window.addEventListener("beforeunload", alertLeave);
     return () => window.removeEventListener("beforeunload", alertLeave);
-  }, [warn, changed]);
+  }, [warn, changed,pause.paused,owner,savedWeek]);
   useEffect(() => {
-    if (!work) return;
+    if (!work || pause.paused) return;
     const timer = setInterval(() => {
       const left = Math.max(0, Math.ceil((work.end - Date.now()) / 1000));
       setSeconds(left);
       if (!left) setWork(null);
     }, 200);
     return () => clearInterval(timer);
-  }, [work]);
+  }, [work,pause.paused]);
   if (changed)
     return <p role="alert">Account changed. Reload before continuing.</p>;
+  if(pause.panel)return pause.panel;
+  function values(row:Row){
+    const prior=lastSet(previous,row.exercise_name,row.set_number);
+    return fields[row.id] ?? (prior ? {reps:String(prior.reps??""),weight:String(prior.kg??"")} : blank);
+  }
   const record = { id: session.id, timezone: session.timezone, sets: entries };
   async function tick(row: Row, isTimed: boolean, delay: number) {
     if (busy || stop) return;
@@ -211,7 +242,7 @@ export function PlannedSession({
       }
       setTimed([...timed, row.id]);
     } else {
-      const f = fields[row.id] ?? blank;
+      const f = values(row);
       const entry = {
         ...row,
         reps: Number(f.reps),
@@ -273,7 +304,7 @@ export function PlannedSession({
   const summary = [
     plan.day + " workout",
     new Date(session.start).toLocaleString(),
-    clock(Math.floor((stop - session.start) / 1000)) + " elapsed",
+    clock(Math.floor((stop - start) / 1000)) + " elapsed",
     ...entries.map(
       (e) =>
         e.exercise_name +
@@ -292,7 +323,7 @@ export function PlannedSession({
     ),
   ].join("\n");
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="mx-auto max-w-2xl space-y-4" inert={pause.busy}>
       <Button
         variant="outline"
         disabled={!!busy}
@@ -300,7 +331,7 @@ export function PlannedSession({
           if (
             !warn ||
             window.confirm(
-              "Leave this session? You cannot resume it here. Finish and download any notes you want to keep.",
+              "Leave without pausing? Unfinished changes will be lost.",
             )
           )
             onBack();
@@ -308,12 +339,13 @@ export function PlannedSession({
       >
         Back to my week
       </Button>
+      {!stop && pause.button(!!busy || !!edit || !!failed || !groups.length)}
       <h1 className="text-3xl font-bold">
         {stop ? "Session summary" : plan.day + " workout"}
       </h1>
       <Clocks
         key={rest}
-        start={session.start}
+        start={start}
         stop={stop}
         rest={rest}
         skip={() => setRest(0)}
@@ -323,12 +355,12 @@ export function PlannedSession({
           <span>
             {done} of {total} complete
           </span>
-          <span>{Math.round((100 * done) / total)}%</span>
+          <span>{total ? Math.round((100 * done) / total) : 0}%</span>
         </div>
         <div className="h-2 rounded-full bg-muted">
           <div
             className="h-full rounded-full bg-green-500"
-            style={{ width: (100 * done) / total + "%" }}
+            style={{ width: (100 * done) / (total || 1) + "%" }}
           />
         </div>
       </div>
@@ -342,6 +374,8 @@ export function PlannedSession({
               Next workout · {next.day}
             </Link> : <Link className="underline" href="/workout">Week complete · View my week</Link>}
           </div>}
+          {entries.filter(e=>isBest(e,history,entries)).map(e=>
+            <p key={e.id} className="font-bold text-green-700 dark:text-green-400">★ Personal best · {e.exercise_name} · {e.weight} kg × {e.reps}</p>)}
           {owner && entries.length > 0 && (
             <Link className="underline" href={"/progress?id=" + session.id}>
               View saved sets in Progress
@@ -360,7 +394,7 @@ export function PlannedSession({
       ) : (
         <>
           <p className="text-sm">
-            Sample targets for review. Enter actual reps, load in kg (0 for
+            Previous values are editable. Best loads compare the same reps across your last 100 completed workouts. Confirm your actual reps and load in kg (0 for
             bodyweight). Tick each row to start rest.{" "}
             {owner
               ? "Green ticks confirm saved rep sets. Finish to add them to Progress. Timed rounds are download only."
@@ -372,6 +406,7 @@ export function PlannedSession({
           <SessionControls names={groups.map(g => g.slot.move.name)} count={total}
             disabled={!!busy || failed === "finish"} blockAdd={!!edit || !!failed} onAdd={addExercise}
             checkpointed={!!owner && (entries.length > 0 || !!failed)} onCancel={onBack} />
+          {!groups.length && <p>Add an exercise to continue.</p>}
           {groups.map(({ slot, key, target, rows, added }) => {
             const name = slot.move.name;
             const delay = rests[key] ?? String(target.rest);
@@ -408,6 +443,18 @@ export function PlannedSession({
                     />
                   </label>
                 </div>
+                {!rows.some(r=>timed.includes(r.id)||entries.some(s=>s.id===r.id)) &&
+                  <ExerciseActions name={name} names={groups.map(g=>g.slot.move.name)}
+                    disabled={!!busy||!!edit||!!failed} count={total-rows.length}
+                    change={move=>{
+                      if(move && (exerciseNotes.values[name]?.trim()||rows.some(r=>fields[r.id])) &&
+                        !confirm("Replace "+name+" and clear its draft entries?"))return;
+                      const replacement=move && exerciseGroup(extraSlot(move),true);
+                      setGroups(groups.flatMap(g=>g.key!==key?[g]:replacement?[replacement]:[]));
+                      setFields(Object.fromEntries(Object.entries(fields).filter(([id])=>!rows.some(r=>r.id===id))));
+                      exerciseNotes.setValues({...exerciseNotes.values,[name]:""});
+                      if(work?.key===key)setWork(null);
+                    }} />}
                 <PreviousNote notes={notes} name={name} />
                 {exerciseNotes.field(name, busy === "finish" || busy === "advance")}
                 {!validDelay && (
@@ -443,10 +490,8 @@ export function PlannedSession({
                     " " +
                     (target.work ? "round " : "set ") +
                     row.set_number;
-                  const data = fields[id] ?? blank;
-                  const prior = previous?.[name]?.find(
-                    (s) => s.number === row.set_number,
-                  );
+                  const data = values(row);
+                  const prior = lastSet(previous,name,row.set_number);
                   const best = history?.find(
                     (s) => s.name === name && s.reps === saved?.reps,
                   );
@@ -569,7 +614,7 @@ export function PlannedSession({
                       )}
                       {!target.work && prior && (
                         <p className="mt-1 text-xs">
-                          Last session · {prior.reps} reps × {prior.kg} kg
+                          Last session · {prior.date} · {prior.reps} reps × {prior.kg} kg
                           {saved && checked
                             ? " · Change " +
                               Number(
@@ -583,6 +628,8 @@ export function PlannedSession({
                             : ""}
                         </p>
                       )}
+                      {saved && checked && isBest(saved,history,entries) &&
+                        <p className="mt-1 font-bold text-green-700 dark:text-green-400">★ Personal best · {saved.weight} kg × {saved.reps}</p>}
                       {best && checked && (
                         <p className="text-xs">
                           Previous best at {best.reps} reps · {best.kg} kg

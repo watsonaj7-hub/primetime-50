@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { requirements, type Slot } from "@/lib/weekly-plan";
 import { extraSets, searchExercises } from "@/lib/exercise-search";
 
-export function SessionControls({ names, count, disabled, blockAdd, onAdd, onCancel, checkpointed }: {
+export function SessionControls({ replace, names, count, disabled, blockAdd, onAdd, onCancel, checkpointed }: {
+  replace?: string;
   names: string[];
   count: number;
   disabled?: boolean;
@@ -17,6 +18,7 @@ export function SessionControls({ names, count, disabled, blockAdd, onAdd, onCan
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
+  const title = replace ? "Replace exercise" : "Add exercise";
   const full = count + extraSets > 100;
   const results = searchExercises(query);
   return (
@@ -25,19 +27,19 @@ export function SessionControls({ names, count, disabled, blockAdd, onAdd, onCan
         dialog.current?.showModal();
         input.current?.focus();
       }}>
-        <Plus aria-hidden /> Add exercise
+        {!replace && <Plus aria-hidden />} {title}
       </Button>
-      <Button type="button" variant="outline" disabled={disabled} onClick={() => {
+      {!replace && <Button type="button" variant="outline" disabled={disabled} onClick={() => {
         const detail = checkpointed
           ? "Saved sets will stay as an incomplete record. Unsaved notes will be lost."
           : "Unsaved entries will be lost.";
         if (window.confirm("Cancel session? " + detail + " This workout won’t count as complete. You’ll need to start again.")) onCancel();
-      }}>Cancel session</Button>
+      }}>Cancel session</Button>}
       {full && <p className="text-sm">Adding three sets would exceed the 100-set limit.</p>}
-      <dialog ref={dialog} aria-label="Add exercise" onClose={() => setQuery("")}
+      <dialog ref={dialog} aria-label={title} onClose={() => setQuery("")}
         className="m-auto w-[94vw] max-w-md rounded-2xl border bg-card p-4 text-card-foreground backdrop:bg-black/60">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xl font-bold">Add exercise</h2>
+          <h2 className="text-xl font-bold">{title}</h2>
           <Button type="button" variant="ghost" onClick={() => dialog.current?.close()}>Close</Button>
         </div>
         <input ref={input} type="search" aria-label="Search exercises" placeholder="Type an exercise name"
@@ -62,4 +64,17 @@ export function SessionControls({ names, count, disabled, blockAdd, onAdd, onCan
       </dialog>
     </div>
   );
+}
+
+
+export function ExerciseActions({names,name,count,disabled,change}:{
+  names:string[];name:string;count:number;disabled:boolean;change:(move?:Slot["move"])=>void;
+}){
+  return <div className="flex flex-wrap items-center gap-2">
+    <SessionControls names={names} replace={name} count={count} disabled={disabled}
+      onAdd={change} onCancel={()=>{}} />
+    <Button type="button" variant="outline" disabled={disabled} onClick={()=>{
+      if(confirm("Remove "+name+" and its draft entries from this session?"))change();
+    }}>Remove exercise</Button>
+  </div>;
 }

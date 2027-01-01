@@ -39,7 +39,7 @@ export function useExerciseNotes() {
         onChange={e => setValues({...values, [name]: e.target.value})} />
     </label>;
   }
-  return { values, field, dirty: Object.values(values).some(value => value.trim()) };
+  return { values, setValues, field, dirty: Object.values(values).some(value => value.trim()) };
 }
 
 export function Recovery({ initialNotes = {}, summary, owner, session, names, reopen=false, onDirty }: {
