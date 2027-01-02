@@ -1,4 +1,5 @@
 "use client";
+import { ExerciseSearch } from "@/components/exercise-search";
 import { draftExample } from "@/lib/draft-examples";
 import { PlannedSession } from "@/components/planned-session";
 import { saveWeek } from "@/app/builder/week";
@@ -6,6 +7,7 @@ import { packWeek, type SavedWeek } from "@/lib/saved-week";
 import { prepareLog } from "@/app/builder/actions";
 import type { comparison } from "@/lib/session";
 import Link from "next/link";
+import { matchingNames } from "@/lib/movement-match";
 import { useRef, useState } from "react";
 import {
   Dumbbell,
@@ -70,6 +72,7 @@ export function WeeklyBuilder({
     spacedDays(defaults?.days ?? 3),
   );
   const [omitRecent, setOmitRecent] = useState(false);
+  const [excludeQuery, setExcludeQuery] = useState("");
   const [excluded, setExcluded] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [checkIn, setCheckIn] = useState("");
@@ -128,7 +131,9 @@ export function WeeklyBuilder({
   const output = useRef<HTMLHeadingElement>(null);
   const exclude = omitRecent && recent ? [...excluded, ...recent] : excluded;
   const pool = eligible(gear, level, exclude);
-  const candidates = eligible(gear, level);
+  const available = eligible(gear, level);
+  const candidates = excludeQuery.trim() ? matchingNames(available, excludeQuery) :
+    available.filter(move => excluded.includes(move.id));
   const totals = week
     .flatMap((s) => s.slots)
     .reduce(
@@ -532,7 +537,7 @@ export function WeeklyBuilder({
               </label>
             )}
             <p className="my-2 text-sm">
-              Tick any movements to leave out of the draft and swap list.
+              Search and tick movements to leave out of the draft and swap results.
             </p>
             <button
               type="button"
@@ -545,7 +550,12 @@ export function WeeklyBuilder({
             >
               Clear exclusions
             </button>
-            <div className="max-h-56 overflow-auto">
+            <input type="search" aria-label="Search exercises to exclude" className={input}
+              placeholder="Search exercises to exclude" value={excludeQuery}
+              onChange={e => setExcludeQuery(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }}/>
+            {!!excludeQuery.trim() && !candidates.length && <p role="status">No matching exercises.</p>}
+            <div key={excludeQuery} className="max-h-56 overflow-auto">
               {candidates.map((m) => (
                 <label
                   key={m.id}
@@ -734,16 +744,14 @@ export function WeeklyBuilder({
                         {slot.minutes} min block
                       </span>
                     </div>
-                    <select
-                      className={input}
-                      aria-label={day + " movement " + (si + 1)}
-                      value={slot.move.id}
+                    <ExerciseSearch key={slot.move.id}
+                      label={day + " movement " + (si + 1)}
+                      current={slot.move.name}
+                      items={choices.filter(m => m.id !== slot.move.id).map(move => ({
+                        name:move.name, detail:requirements(move).join(" + "), move
+                      }))}
                       disabled={busy || saved?.completed.includes(day) || choices.length < 2}
-                      onChange={(e) => {
-                        const move = choices.find(
-                          (m) => m.id === e.target.value,
-                        );
-                        if (move)
+                      onChoose={({move}) => {
                           void swap(
                             week.map((session, d) =>
                               d !== di
@@ -757,13 +765,7 @@ export function WeeklyBuilder({
                             ),
                           );
                       }}
-                    >
-                      {choices.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
+                    />
                     {showExamples && (
                       <p className="mt-2 rounded-lg bg-muted p-3 font-semibold">
                         <span className="block text-sm text-muted-foreground">
@@ -776,7 +778,7 @@ export function WeeklyBuilder({
                       {requirements(slot.move).join(" + ")} · {slot.move.level}{" "}
                       ·{" "}
                       {choices.length > 1
-                        ? "Select to swap"
+                        ? "Search to swap"
                         : "Only available match"}
                     </p>
                   </div>

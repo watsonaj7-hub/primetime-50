@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { requirements, type Slot } from "@/lib/weekly-plan";
 import { extraSets, searchExercises } from "@/lib/exercise-search";
 
-export function SessionControls({ replace, names, count, disabled, blockAdd, onAdd, onCancel, checkpointed }: {
+export function SessionControls({ cancelOnly, replace, names, count, disabled, blockAdd, onAdd, onCancel, checkpointed }: {
   replace?: string;
+  cancelOnly?: boolean;
   names: string[];
   count: number;
   disabled?: boolean;
@@ -20,15 +21,15 @@ export function SessionControls({ replace, names, count, disabled, blockAdd, onA
   const [query, setQuery] = useState("");
   const title = replace ? "Replace exercise" : "Add exercise";
   const full = count + extraSets > 100;
-  const results = searchExercises(query);
+  const results = query.trim() ? searchExercises(query) : [];
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <Button type="button" disabled={disabled || blockAdd || full} onClick={() => {
+      {!cancelOnly && <Button type="button" disabled={disabled || blockAdd || full} onClick={() => {
         dialog.current?.showModal();
         input.current?.focus();
       }}>
         {!replace && <Plus aria-hidden />} {title}
-      </Button>
+      </Button>}
       {!replace && <Button type="button" variant="outline" disabled={disabled} onClick={() => {
         const detail = checkpointed
           ? "Saved sets will stay as an incomplete record. Unsaved notes will be lost."
@@ -36,7 +37,7 @@ export function SessionControls({ replace, names, count, disabled, blockAdd, onA
         if (window.confirm("Cancel session? " + detail + " This workout won’t count as complete. You’ll need to start again.")) onCancel();
       }}>Cancel session</Button>}
       {full && <p className="text-sm">Adding three sets would exceed the 100-set limit.</p>}
-      <dialog ref={dialog} aria-label={title} onClose={() => setQuery("")}
+      {!cancelOnly && <dialog ref={dialog} aria-label={title} onClose={() => setQuery("")}
         className="m-auto w-[94vw] max-w-md rounded-2xl border bg-card p-4 text-card-foreground backdrop:bg-black/60">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-xl font-bold">{title}</h2>
@@ -46,7 +47,7 @@ export function SessionControls({ replace, names, count, disabled, blockAdd, onA
           className="w-full rounded-lg border bg-background p-3 text-base"
           value={query} onChange={e => setQuery(e.target.value)} />
         <p className="py-2 text-sm" role="status">
-          {results.length ? "Choose an exercise for 3 sets in this session only." : "No matches. Try another name."}
+          {!query.trim() ? "Type part of an exercise name." : results.length ? "Choose an exercise for 3 sets in this session only." : "No matches. Try another name."}
         </p>
         <div key={query} className="max-h-[42dvh] divide-y overflow-y-auto overscroll-contain">
           {results.map(move => {
@@ -61,7 +62,7 @@ export function SessionControls({ replace, names, count, disabled, blockAdd, onA
             </button>;
           })}
         </div>
-      </dialog>
+      </dialog>}
     </div>
   );
 }

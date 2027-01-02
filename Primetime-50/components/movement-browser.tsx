@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Activity, Dumbbell, Timer, Bookmark, Footprints } from "lucide-react";
+import { matchingNames } from "@/lib/movement-match";
 import movements from "@/lib/movements.json";
 import { TrainingClock } from "@/components/training-clock";
 import { Button } from "@/components/ui/button";
@@ -19,10 +20,11 @@ export function MovementBrowser(){
   const [query,setQuery]=useState("");
   const [saved,setSaved]=useState<string[]>([]);
   const [only,setOnly]=useState(false);
+  const nameMatches = new Set(matchingNames(movements, query));
   const results=movements.filter(m=>(style==="All"||m.styles.includes(style)) &&
     (!gear||gear===m.equipment) && (!muscle||m.muscles.includes(muscle)) &&
     (!only||saved.includes(m.id)) &&
-    normalise([m.name,m.equipment,...m.muscles,...m.styles].join(" ")).includes(normalise(query)));
+    (nameMatches.has(m) || (normalise(query) !== "" && normalise([m.name,m.equipment,...m.muscles,...m.styles].join(" ")).includes(normalise(query)))));
   function reset(){setStyle("All");setGear("");setMuscle("");setQuery("");setOnly(false);}
   return <div className="space-y-5">
     <div className="grid grid-cols-2 gap-2 md:grid-cols-4">

@@ -51,6 +51,7 @@ export function Dashboard({owner,profile,activity,plan}:{plan?:SavedWeek|null;ow
           <div className="flex flex-wrap items-center gap-4">
             <Link className="start" href={next?dayLink(plan.id,next.day):"/builder"}><Play size={16}/>{next?"Start next workout":"Build another week"}</Link>
             <Link href="/workout" className="font-bold underline">View my week</Link>
+            <Link href="/session" className="font-bold underline">Build my own workout</Link>
           </div>
         </> : <>
         <p className="kicker"><span/>Today’s training</p>

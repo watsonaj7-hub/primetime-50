@@ -1,20 +1,20 @@
 "use client";
+import { ManualEntry, ExerciseOrder } from "./manual-workout";
 import { useSessionPause } from "./session-pause";
 import { personalDraft, isBest, lastSet } from "@/lib/session-draft";
 import type { comparison } from "@/lib/session";
 import { ExerciseActions, SessionControls } from "./session-controls";
 import { extraSets } from "@/lib/exercise-search";
 import Link from "next/link";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { TrainingClock } from "@/components/training-clock";
+import { Check } from "lucide-react";
+import { Clocks } from "./session-clocks";
 import { Recovery, PreviousNote, usePreviousNotes, useExerciseNotes } from "@/components/recovery";
 import { storeSession } from "@/app/session/actions";
-import moves from "@/lib/movements.json";
 import { createClient } from "@/lib/supabase/browser";
 import { type Entry, type Session } from "@/lib/session";
 
-const list = moves.slice().sort((a, b) => a.name.localeCompare(b.name));
 const field =
   "mt-1 block w-full min-w-0 rounded-lg border bg-background p-3 text-base";
 const blank = { count: "", targetReps: "", targetKg: "" };
@@ -35,14 +35,12 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
   const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({});
   const notes = usePreviousNotes(owner);
   const exerciseNotes = useExerciseNotes();
-  const [name, choose] = useState("");
+
   const [goals, setGoals] = useState<Record<string, typeof blank>>({});
-  const goal = goals[name] ?? blank;
+
   const [sets, setSets] = useState<Entry[]>([]);
-  const [rest, setRest] = useState("");
-  const [timer, setTimer] = useState<{ id: string; seconds: number } | null>(
-    null,
-  );
+  const [rest, setRest] = useState("90");
+  const [until, setUntil] = useState(0);
   const [finished, finish] = useState<Session | null>(null);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "retry">(
     "idle",
@@ -50,15 +48,24 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
   const [changed, setChanged] = useState(false);
   const [started, setStarted] = useState(0);
   const [elapsed, setElapsed] = useState(0);
-  const remaining = useRef(0);
   const pause = useSessionPause(owner,"Personal",null,personalDraft,()=>({
-    name,added,drafts,goals,rest,sets,notes:exerciseNotes.values,elapsed:Date.now()-started,
-    restLeft:timer?remaining.current*1000:0,
+    name:added[0] ?? "",added,drafts,goals,rest,sets,notes:exerciseNotes.values,elapsed:Date.now()-started,
+    restLeft:Math.max(0,until-Date.now()),
   }), draft=>{
-    choose(draft.name);setAdded(draft.added);setDrafts(draft.drafts);setGoals(draft.goals);
+    const names = [...new Set([...draft.added,...draft.sets.map(s=>s.exercise_name),draft.name].filter(Boolean))];
+    // Older pauses held only the next unfinished row for each exercise.
+    const restored = {...draft.drafts};
+    for (const name of names) {
+      const data = restored[name];
+      if (data && ("reps" in data || "kg" in data)) {
+        const next = draft.sets.filter(s=>s.exercise_name===name).length+1;
+        restored[name] = { [next+":reps"]:data.reps??"", [next+":kg"]:data.kg??"" };
+      }
+    }
+    setAdded(names);setDrafts(restored);setGoals(draft.goals);
     setSets(draft.sets);setRest(draft.rest);exerciseNotes.setValues(draft.notes);
     setElapsed(Math.floor(draft.elapsed/1000));setStarted(Date.now()-draft.elapsed);
-    setTimer(draft.restLeft?{id:crypto.randomUUID(),seconds:Math.ceil(draft.restLeft/1000)}:null);
+    setUntil(draft.restLeft ? Date.now()+draft.restLeft : 0);
   },onCancel);
   useEffect(() => {
     if (!owner) return;
@@ -77,42 +84,49 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
     return () => clearInterval(id);
   }, [started, finished, changed,pause.paused]);
   useEffect(() => {
-    if ((!sets.length && !exerciseNotes.dirty) || (finished && status!=="retry" && status!=="saving") || (pause.paused && owner) || changed) return;
+    if ((!added.length && !sets.length && !exerciseNotes.dirty) || (finished && status!=="retry" && status!=="saving") || (pause.paused && owner) || changed) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [sets, exerciseNotes.dirty, finished, changed,pause.paused,owner,status]);
+  }, [added, sets, exerciseNotes.dirty, finished, changed,pause.paused,owner,status]);
   if (changed)
     return (
       <p role="alert">Your account changed. Reload to start a new session.</p>
     );
   if(pause.panel)return pause.panel;
-  const matches = history?.filter((row) => row.name === name);
-  const prior = sets.filter((s) => s.exercise_name === name);
-  const last=lastSet(previous,name,prior.length+1);
-  const names=[...added,...sets.map(s=>s.exercise_name)];
-  const reserved=sets.length+added.reduce((n,exercise)=>n+Math.max(0,extraSets-sets.filter(s=>s.exercise_name===exercise).length),0);
+  const names = added;
+  function countFor(name: string) {
+    const count = Number(goals[name]?.count);
+    const highest = Math.max(0,...sets.filter(s=>s.exercise_name===name).map(s=>s.set_number));
+    return Math.max(highest, Number.isInteger(count) && count > 0 && count <= 20 ? count : extraSets);
+  }
+  const reserved = added.reduce((sum,name)=>sum+countFor(name),0);
+  function addExercise(exercise: string) {
+    if (reserved + extraSets > 100 || names.includes(exercise)) return;
+    setAdded([...added, exercise]);
+    setGoals({ ...goals, [exercise]: { ...blank, count: String(extraSets) } });
+
+  }
+  function removeExercise(exercise: string) {
+    if ((exerciseNotes.values[exercise]?.trim() || Object.keys(drafts[exercise] ?? {}).length) &&
+        !confirm("Remove " + exercise + " and its draft entries?")) return;
+    const next = added.filter(item => item !== exercise);
+    setAdded(next);
+    setDrafts({ ...drafts, [exercise]: {} });
+    exerciseNotes.setValues({ ...exerciseNotes.values, [exercise]: "" });
+    setGoals({ ...goals, [exercise]: blank });
+
+  }
   const volume = sets.reduce((n, s) => n + (s.reps ?? 0) * (s.weight ?? 0), 0);
-  function log(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!started || !name || prior.length >= 20 || sets.length >= 100) return;
-    const form = event.currentTarget,
-      data = new FormData(form);
-    const row = {
-      id: crypto.randomUUID(),
-      exercise_key: prior[0]?.exercise_key ?? crypto.randomUUID(),
-      exercise_name: name,
-      set_number: prior.length + 1,
-      reps: Number(data.get("reps")),
-      weight: Number(data.get("kg")),
-      rpe: null,
-    };
-    setSets([...sets, row]);
-    setTimer(Number(rest) > 0 ? { id: row.id, seconds: Number(rest) } : null);
-    setDrafts({ ...drafts, [name]: {} });
+  function uncheck(row: Entry) {
+    setSets(sets.filter(s=>s.id!==row.id));
+    const name = row.exercise_name;
+    setDrafts({...drafts,[name]:{...drafts[name],
+      [row.set_number+":reps"]:String(row.reps),[row.set_number+":kg"]:String(row.weight)}});
+    setUntil(0);
   }
   async function complete() {
     if (!sets.length || status === "saving" || status === "saved") return;
@@ -123,7 +137,7 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
     };
     if (!finished) setElapsed(Math.floor((Date.now() - started) / 1000));
     finish(record);
-    setTimer(null);
+    setUntil(0);
     if (!owner) return;
     setStatus("saving");
     try {
@@ -152,7 +166,7 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
     <div className="mx-auto max-w-3xl space-y-4" inert={pause.busy}>
       <section className="rounded-2xl bg-primary p-5 text-primary-foreground">
         <h1 className="text-3xl font-bold">
-          {finished ? "Session summary" : "Personal workout"}
+          {finished ? "Session summary" : started ? "Personal workout" : "Build my own workout"}
         </h1>
         <p className="my-2">
           {owner ? (
@@ -190,64 +204,62 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
       {!finished && (
         <section className="rounded-xl border bg-card p-4">
           <p className="mb-4 text-sm">
-            Record your own rep-based training. Targets are yours and stay on
-            this page. Timed intervals belong in the{" "}
-            <Link className="underline" href="/library">
-              library timer
-            </Link>
-            .
+            {started ? "Enter reps and kg, then tick each completed set. Use 0 kg for bodyweight. Untick a set to edit it." :
+              "Add exercises by name or pick from the library. Arrange them in order, then start your session. Each exercise starts with a target of 3 sets."}
           </p>
           {!!started && <div className="mb-3">{pause.button(false)}</div>}
-          <SessionControls names={names} count={reserved}
-            onCancel={onCancel} onAdd={move => {
-              setAdded([...added, move.name]);
-              setGoals({ ...goals, [move.name]: { ...(goals[move.name] ?? blank), count: String(extraSets) } });
-              choose(move.name);
-            }} />
-          <div className="my-3 flex flex-wrap gap-2">
-            {added.map(exercise => (
-              <Button type="button" key={exercise} variant={exercise === name ? "default" : "outline"}
-                className="h-auto max-w-full whitespace-normal" onClick={() => choose(exercise)}>
-                {exercise} · {sets.filter(s => s.exercise_name === exercise).length}/{goals[exercise]?.count || "—"}
-              </Button>
-            ))}
-          </div>
-              {timer && (
-                <div className="rounded-xl bg-secondary p-3">
-                  <TrainingClock
-                    key={timer.id} remaining={remaining}
-                    autoStart
-                    restSeconds={timer.seconds}
-                  />
-                </div>
-              )}
-          <label className="font-semibold">
-            Exercise
-            <select
-              className={field}
-              value={name}
-              onChange={(e) => choose(e.target.value)}
-            >
-              <option value="">Choose a movement</option>
-              {list.map((m) => (
-                <option key={m.id}>{m.name}</option>
-              ))}
-            </select>
-          </label>
-          {name && (
-            <form key={name} onSubmit={log} className="mt-4 space-y-4">
-              {!prior.length && <ExerciseActions name={name} names={[...names,name]}
-                count={reserved-(added.includes(name)?extraSets:0)} disabled={false}
-                change={move=>{
-                  if(move && (exerciseNotes.values[name]?.trim()||Object.keys(drafts[name]??{}).length) &&
-                    !confirm("Replace "+name+" and clear its draft entries?"))return;
-                  const next=added.filter(e=>e!==name);
-                  setAdded(move?[...next,move.name]:next);
-                  setDrafts({...drafts,[name]:{}});
-                  exerciseNotes.setValues({...exerciseNotes.values,[name]:""});
-                  setGoals({...goals,[name]:blank,...(move?{[move.name]:{...blank,count:String(extraSets)}}:{})});
-                  choose(move?.name??"");
-                }} />}
+          <ManualEntry names={names} previous={Object.keys(previous ?? {})}
+            full={reserved + extraSets > 100} add={addExercise} />
+          <SessionControls cancelOnly names={names} count={reserved}
+            onCancel={onCancel} onAdd={move => addExercise(move.name)} />
+          {!started && added.length > 0 && <>
+            <ExerciseOrder items={added} reorder={setAdded}
+              remove={removeExercise} />
+            <label className="mb-4 block text-sm">Automatic rest (seconds)
+              <input className={field} type="number" min={0} max={3600} value={rest}
+                onChange={e=>setRest(e.target.value)}/>
+            </label>
+            <Button type="button" disabled={!Number.isInteger(+rest)||+rest<0||+rest>3600} className="mb-4 w-full" onClick={() => {
+              setStarted(Date.now());
+              requestAnimationFrame(()=>document.getElementById("manual-cards")?.scrollIntoView({block:"start"}));
+            }}>Start session</Button>
+          </>}
+        </section>
+      )}
+      {!!started && !finished && <div id="manual-cards" className="scroll-mt-20 space-y-4">
+        <Clocks key={until} start={started} stop={0} rest={until} skip={()=>setUntil(0)}/>
+        {added.map((name,index)=>{
+          const prior = sets.filter(s=>s.exercise_name===name);
+          const goal = goals[name] ?? blank;
+          const count = countFor(name);
+          const matches = history?.filter(row=>row.name===name);
+          const data = drafts[name] ?? {};
+          const delay = data.rest ?? rest;
+          const valid = Number.isInteger(+delay) && +delay >= 0 && +delay <= 3600;
+          const update = (key:string,value:string) => setDrafts({...drafts,[name]:{...data,[key]:value}});
+          return <section key={name} aria-label={name}
+              className="scroll-mt-48 space-y-3 rounded-2xl border bg-card p-3 sm:p-5 [overflow-wrap:anywhere]">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase text-muted-foreground">Exercise {index+1} of {added.length}</p>
+                <h2 className="text-lg font-bold leading-tight">{name}</h2>
+                <p className="mt-1 text-sm">{prior.length} of {count} sets</p>
+              </div>
+              <label className="w-20 shrink-0 text-xs font-semibold">Rest (sec)
+                <input className={field} type="number" min={0} max={3600} value={delay}
+                  onChange={e=>update("rest",e.target.value)}/>
+              </label>
+            </div>
+            {!valid && <p role="alert">Use a whole rest time from 0 to 3600 seconds.</p>}
+            {!prior.length && <ExerciseActions name={name} names={names} count={reserved-count} disabled={false}
+              change={move=>{
+                if(move && (exerciseNotes.values[name]?.trim() || Object.keys(data).length) &&
+                  !confirm("Replace "+name+" and clear its draft entries?"))return;
+                setAdded(added.flatMap(item=>item!==name?[item]:move?[move.name]:[]));
+                setDrafts({...drafts,[name]:{}});
+                exerciseNotes.setValues({...exerciseNotes.values,[name]:""});
+                setGoals({...goals,[name]:blank,...(move?{[move.name]:{...blank,count:String(extraSets)}}:{})});
+              }}/>}
               {notes === null && <p>Previous notes could not be loaded.</p>}
               <PreviousNote notes={notes} name={name} />
               {owner && !matches && <p>Previous loads could not be checked.</p>}
@@ -293,14 +305,14 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
                         <input
                           type="number"
                           className={field}
-                          min={i === 2 ? 0 : 1}
+                          min={i === 0 ? Math.max(1,...prior.map(s=>s.set_number)) : i === 2 ? 0 : 1}
                           step={i === 2 ? 0.01 : 1}
-                          max={[20, 100, 10000][i]}
+                          max={[Math.min(20,100-reserved+count), 100, 10000][i]}
                           value={goal[k]}
                           onChange={(e) =>
                             setGoals({
                               ...goals,
-                              [name]: { ...goal, [k]: e.target.value },
+                              [name]: { ...goal, [k]: k==="count" && e.target.value && !e.target.validity.valid ? goal.count : e.target.value },
                             })
                           }
                         />
@@ -309,84 +321,56 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
                   )}
                 </div>
               </details>
-              <label className="block text-sm">
-                Automatic rest (seconds, optional)
-                <input
-                  className={field}
-                  min={0}
-                  max={3600}
-                  type="number"
-                  value={rest}
-                  onChange={(e) => setRest(e.target.value)}
-                />
-              </label>
-              {exerciseNotes.field(name)}
-              <p className="text-sm">One note covers all sets. {owner ? "Select Save notes after finishing" : "Download after finishing"} to keep notes for logged exercises.</p>
-              {prior.length < 20 && sets.length < 100 ? (
-                <>
-                  <h2 className="text-xl font-bold">
-                    Set {prior.length + 1}
-                    {goal.count ? " · Target " + goal.count + " sets" : ""}
-                  </h2>
-                  {last && <p className="text-sm">Last session · {last.date} · {last.reps} reps × {last.kg} kg. Edit before logging.</p>}
-                  {(goal.targetKg || goal.targetReps) && (
-                    <p>
-                      Target · {goal.targetReps || "—"} reps ·{" "}
-                      {goal.targetKg || "—"} kg
-                    </p>
-                  )}
-                  <div className="grid grid-cols-2 gap-2">
-                    {["reps", "kg"].map((key, i) => (
-                      <label key={key} className="text-sm font-semibold">
-                        {["Reps", "Load (kg)"][i]}
-                        <input
-                          name={key}
-                          value={drafts[name]?.[key] ?? String((key==="reps"?last?.reps:last?.kg)??"")}
-                          onChange={e => setDrafts({ ...drafts, [name]: { ...drafts[name], [key]: e.target.value } })}
-                          className={field}
-                          required
-                          type="number"
-                          inputMode={i === 0 ? "numeric" : "decimal"}
-                          min={0}
-                          max={[100, 10000][i]}
-                          step={[1, 0.01][i]}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  <p className="text-sm">
-                    Use 0 kg for no external load.
-                  </p>
-                  {started ? (
-                    <Button key="log" type="submit" className="w-full">
-                      Log set
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      className="w-full"
-                      key="start"
-                      onClick={event => { event.preventDefault(); setStarted(Date.now()); }}
-                    >
-                      Start session
-                    </Button>
-                  )}
-                </>
-              ) : (
-                <p>
-                  Set limit reached. Up to 20 per exercise and 100 per session.
-                </p>
-              )}
-            </form>
-          )}
-        </section>
-      )}
+            {exerciseNotes.field(name)}
+            {Array.from({length:count},(_,i)=>{
+              const number = i+1;
+              const label = name+" set "+number;
+              const saved = prior.find(s=>s.set_number===number);
+              const last = lastSet(previous,name,number);
+              const reps = saved?.reps ?? data[number+":reps"] ?? last?.reps ?? "";
+              const kg = saved?.weight ?? data[number+":kg"] ?? last?.kg ?? "";
+              return <div key={number} className={"scroll-mt-48 rounded-xl p-2 "+(saved?"bg-green-500/10":"bg-muted/60")}>
+                <form className="flex items-end gap-2" onSubmit={e=>{
+                  e.preventDefault();
+                  if(saved || !valid || sets.length>=100)return;
+                  setSets([...sets,{id:crypto.randomUUID(),exercise_key:prior[0]?.exercise_key??crypto.randomUUID(),
+                    exercise_name:name,set_number:number,reps:Number(reps),weight:Number(kg),rpe:null}]);
+                  setUntil(+delay ? Date.now()+Number(delay)*1000 : 0);
+                }}>
+                  <span className="flex h-11 min-w-6 items-center text-sm font-bold">{number}</span>
+                  {(["reps","kg"] as const).map(key=>
+                    <label key={key} className="min-w-0 flex-1 text-xs font-medium">
+                      {key==="reps"?"Reps":"kg"}
+                      <input aria-label={label+" "+key} type="number" required readOnly={!!saved}
+                        className="block w-full min-w-0 rounded-lg border bg-background p-2 text-base font-medium"
+                        inputMode={key==="reps"?"numeric":"decimal"} min={0} max={key==="reps"?100:10000}
+                        step={key==="reps"?1:0.01} value={key==="reps"?reps:kg}
+                        onChange={e=>update(number+":"+key,e.target.value)}/>
+                    </label>)}
+                  <button type="button" role="checkbox" aria-checked={!!saved} aria-label={label}
+                    disabled={!saved && (!valid || sets.length>=100)}
+                    className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 "+
+                      (saved?"border-green-500 bg-green-500 text-black":"border-muted-foreground/60 bg-background")}
+                    onClick={e=>saved?uncheck(saved):e.currentTarget.form?.requestSubmit()}>
+                    {saved && <Check strokeWidth={3}/>}
+                  </button>
+                </form>
+                {last && <p className="mt-1 text-xs">Last session · {last.date} · {last.reps} reps × {last.kg} kg</p>}
+                {saved && isBest(saved,history,sets) && <p className="text-sm font-bold">★ Personal best</p>}
+              </div>;
+            })}
+            {count<20 && reserved<100 && <Button variant="outline" type="button"
+              onClick={()=>setGoals({...goals,[name]:{...goal,count:String(count+1)}})}>Add set</Button>}
+          </section>;
+        })}
+      </div>}
       {!!sets.length && (
         <section className="space-y-3 rounded-xl border bg-card p-4">
+          {finished && <>
           <h2 className="text-xl font-bold">Recorded sets</h2>
           <ol className="divide-y">
             {sets.map((s) => (
-              <li key={s.id} className="py-2">
+              <li key={s.id} className="py-2 [overflow-wrap:anywhere]">
                 <strong>
                   {s.exercise_name} · Set {s.set_number}
                 </strong>
@@ -406,14 +390,13 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
                   ))}
               </li>
             ))}
-          </ol>
+          </ol></>}
           {!finished && (
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
                 onClick={() => {
-                  setSets(sets.slice(0, -1));
-                  setTimer(null);
+                  uncheck(sets[sets.length-1]);
                 }}
               >
                 Undo last set
