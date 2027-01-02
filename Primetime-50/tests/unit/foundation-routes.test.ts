@@ -7,7 +7,7 @@ const client = vi.hoisted(() => ({
   getUser: vi.fn(), rpc: vi.fn(), from: vi.fn(), upsert: vi.fn()
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({
-  auth: { getUser: client.getUser }, rpc: client.rpc, from: client.from
+  auth: { getUser: client.getUser }, rpc:(name:string,...args:unknown[])=>name==="pf_session"?Promise.resolve({data:{remaining:900000,absolute:43200000},error:null}):client.rpc(name,...args), from: client.from
 }) }));
 import * as profile from "@/app/api/profile/route";
 import * as draft from "@/app/api/profile/draft/route";

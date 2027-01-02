@@ -129,7 +129,7 @@ export function PlannedSession({
     setRest(draft.restLeft ? now+draft.restLeft : 0);
     setWork(draft.work ? {key:draft.work.key,end:now+draft.work.left}:null);
     setSeconds(Math.ceil((draft.work?.left??0)/1000));
-  },onBack);
+  },onBack,!stop && !changed && !!groups.length);
   const warn = notesDirty ||
     (!stop && (exerciseNotes.dirty || groups.some(g => g.added) || done > 0 || !!busy || Object.keys(fields).length > 0)) ||
     (!!stop && (!owner || !!timed.length));

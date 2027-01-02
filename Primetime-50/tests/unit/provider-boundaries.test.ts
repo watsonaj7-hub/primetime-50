@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { privateNames } from "../security/browser-secrets";
-const boundary = vi.hoisted(() => ({ getUser: vi.fn(), ai: vi.fn(), checkout: vi.fn(), openai: vi.fn(), stripe: vi.fn(), signature: vi.fn(), constructEvent: vi.fn() }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser: boundary.getUser } }) }));
+const boundary = vi.hoisted(() => ({ getUser: vi.fn(), session:vi.fn(), ai: vi.fn(), checkout: vi.fn(), openai: vi.fn(), stripe: vi.fn(), signature: vi.fn(), constructEvent: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser: boundary.getUser },rpc:boundary.session }) }));
 vi.mock("openai", () => ({ default: boundary.openai }));
 vi.mock("stripe", () => ({ default: boundary.stripe }));
 vi.mock("next/headers", () => ({ headers: async () => ({ get: boundary.signature }) }));
@@ -15,6 +15,7 @@ function request(body: string, originValue: string | null = origin) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  boundary.session.mockResolvedValue({data:{remaining:900000,absolute:43200000},error:null});
   vi.stubEnv("NEXT_PUBLIC_APP_URL", origin);
   privateNames.forEach((name, index) => vi.stubEnv(name, privateValues[index]));
   vi.stubEnv("STRIPE_PRO_PRICE_ID", "price_synthetic_fixture");
@@ -83,4 +84,11 @@ it("acknowledges a verifier-accepted fixture with no private configuration in th
   expect(response.status).toBe(200);
   expect(boundary.constructEvent).toHaveBeenCalledTimes(1);
   expect(await response.json()).toEqual({ received: true });
+});
+
+it("denies an expired session before checkout even if the auth user is valid", async () => {
+  boundary.session.mockResolvedValue({status:401,error:{code:"PT401"},data:null});
+  const response=await checkout.POST(request("{}"));
+  expect(response.status).toBe(401);
+  expect(boundary.checkout).not.toHaveBeenCalled();
 });

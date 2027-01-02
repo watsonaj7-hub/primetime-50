@@ -58,6 +58,18 @@ export async function middleware(request: NextRequest) {
   try {
     const { data: { user } } = await supabase.auth.getUser();
     if (isProtected && !user) return loginRedirect();
+    if (user && !request.nextUrl.pathname.startsWith("/auth/") &&
+        !["/login","/register","/forgot-password","/reset-password"].includes(request.nextUrl.pathname)) {
+      const status = await supabase.rpc("pf_session", {action:"check"});
+      if (status.status === 401 || status.error?.code === "PT401") {
+        await supabase.auth.signOut({scope:"local"}).catch(()=>{});
+        const redirect = NextResponse.redirect(new URL("/login?expired=1",request.url),303);
+        response.cookies.getAll().forEach(cookie=>redirect.cookies.set(cookie));
+        redirect.headers.set("Cache-Control","private, no-store");
+        return redirect;
+      }
+      if (status.error || !status.data) return new NextResponse("Unable to verify session. Try again.",{status:503,headers:{"Cache-Control":"private, no-store"}});
+    }
     if (user && (request.nextUrl.pathname === "/admin" || request.nextUrl.pathname.startsWith("/admin/"))) {
       const { data, error } = await supabase.from("profiles").select("role").eq("user_id", user.id).maybeSingle();
       if (error || data?.role !== "admin") return new NextResponse("Access denied.", { status: 403, headers: { "Cache-Control": "private, no-store" } });

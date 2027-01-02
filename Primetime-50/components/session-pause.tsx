@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { ZodType } from "zod";
 import { createClient } from "@/lib/supabase/browser";
@@ -24,7 +24,7 @@ export function PausedLinks({owner, plan}:{owner:string;plan?:SavedWeek|null}) {
 
 export function useSessionPause<T extends {elapsed:number; sets:unknown[]}>(
   owner:string|undefined, slot:string, plan:string|null, schema:ZodType<T>,
-  capture:()=>T, restore:(snapshot:T)=>void, cancel:()=>void
+  capture:()=>T, restore:(snapshot:T)=>void, cancel:()=>void, running:boolean
 ) {
   const [waiting,setWaiting]=useState(!!owner);
   const [saved,setSaved]=useState<{token:string;value:T}>();
@@ -46,6 +46,79 @@ export function useSessionPause<T extends {elapsed:number; sets:unknown[]}>(
     void read();
     return ()=>{active=false};
   },[owner,slot,plan,schema]);
+  const active = running && !waiting && !saved;
+  const backup = useRef<Promise<{token:string;value:T}|null>|null>(null);
+  const snapshot = useRef(capture);
+  useEffect(()=>{snapshot.current=capture;});
+  useEffect(()=>{
+    if(!active)return;
+    document.documentElement.dataset.pfWorkout="active";
+    window.dispatchEvent(new Event("pf-workout-mode"));
+    return ()=>{
+      delete document.documentElement.dataset.pfWorkout;
+      window.dispatchEvent(new Event("pf-workout-mode"));
+    };
+  },[active]);
+  useEffect(()=>{
+    if(!owner || !active)return;
+    const user=owner;
+    let disposed=false;
+    function report(detail:string) {
+      window.dispatchEvent(new CustomEvent("pf-pause-result",{detail}));
+    }
+    // Mobile browsers can freeze timers while hidden. Keep a recoverable copy
+    // until the guard has verified that the foreground session is still valid.
+    async function save(){
+      try {
+        const value=schema.parse(snapshot.current()), token=crypto.randomUUID();
+        const {error}=await createClient().from("paused_sessions").insert({
+          user_id:user,slot,plan_id:plan,token,snapshot:JSON.parse(JSON.stringify(value))
+        });
+        if(!error)return {token,value};
+      }catch { /* The warning reports a failed save and offers a retry. */ }
+      return null;
+    }
+    function hidden(){
+      if(document.hidden && !backup.current)backup.current=save();
+    }
+    async function clear(){
+      const pending=backup.current;
+      if(!pending || document.hidden)return;
+      const copy=await pending;
+      if(disposed || document.hidden || backup.current!==pending)return;
+      if(!copy){backup.current=null;return;}
+      try {
+        const {error,data}=await createClient().from("paused_sessions").delete()
+          .eq("user_id",user).eq("slot",slot).eq("token",copy.token).select("token").single();
+        if(!error && data && backup.current===pending){
+          backup.current=null;
+          if(document.hidden && !disposed)hidden();
+        }
+      }catch { /* Keep the saved copy on connectivity loss. */ }
+    }
+    async function protect(){
+      report("Saving your workout…");
+      const copy=await (backup.current ??= save());
+      if(disposed)return;
+      backup.current=null;
+      if(copy){
+        setSaved(copy);
+        report("Workout paused. Resume it after signing in.");
+      }else{
+        report("Workout save not confirmed. Stay signed in and pause it manually if possible.");
+        setError("Automatic pause failed. Check your connection and pause manually.");
+      }
+    }
+    document.addEventListener("visibilitychange",hidden);
+    window.addEventListener("pf-session-verified",clear);
+    window.addEventListener("pf-pause-before-expiry",protect);
+    return ()=>{
+      disposed=true;
+      document.removeEventListener("visibilitychange",hidden);
+      window.removeEventListener("pf-session-verified",clear);
+      window.removeEventListener("pf-pause-before-expiry",protect);
+    };
+  },[active,owner,plan,slot,schema]);
   async function pause(){
     if(busy)return;
     setBusy(true);
