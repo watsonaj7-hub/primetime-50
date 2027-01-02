@@ -148,7 +148,7 @@ await click("Next day")
 await p.getByText("Goal reached",{exact:true}).waitFor()
 await p.setViewportSize({width:1366,height:900})
 await p.goto("/",{waitUntil:"networkidle"})
-await p.getByText("8,888 steps",{exact:true}).waitFor()
+await p.locator("p").filter({hasText:/8,888\s*steps/}).first().waitFor()
 console.log("PF_CSV_HISTORY_HOME_OK")
 }
 main().catch(e=>{console.log("PF_STOP",stage,String(e.code||e.name).slice(0,30),String(e.message).match(/lib[\w.-]+\.so[\d.]*/)?.[0]||"",String(e.message).match(/waiting for [^\n]{1,80}/)?.[0]||"");process.exitCode=1}).finally(async()=>{

@@ -54,6 +54,7 @@ export function parseStepsCSV(text: string, today: string) {
   const seen = new Set<string>();
   return lines
     .map((line, i) => {
+      if (line.length > 2048) throw Error("CSV row is too long.");
       const cells = line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((s) => s.trim().replace(/^"|"$/g, ""));
       const day = cells[di] ?? "",
         raw = cells[si] ?? "";

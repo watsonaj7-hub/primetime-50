@@ -83,6 +83,7 @@ function StepPanel({ owner, today, compact }: { owner: string; today: string; co
     [snapshot, set] = useState<Snapshot>(),
     [busy, lock] = useState(false);
   const [error, fail] = useState(""),
+    [readError, failRead] = useState(""),
     [message, note] = useState(""),
     [edit, form] = useState<"goal" | "count" | null>(null);
   const [revision, reload] = useState(0);
@@ -102,10 +103,10 @@ function StepPanel({ owner, today, compact }: { owner: string; today: string; co
         const current = await load(owner, date, compact);
         if (serial === id) {
           set(current);
-          fail("");
+          failRead("");
         }
       } catch {
-        if (serial === id) fail("Could not refresh steps. Please retry.");
+        if (serial === id) failRead("Could not refresh steps. Please retry.");
       }
     }
     if (!busy) void refresh();
@@ -171,6 +172,7 @@ function StepPanel({ owner, today, compact }: { owner: string; today: string; co
   }
   async function restore() {
     lock(true);
+    fail("");
     note("");
     try {
       const { error } = await createClient()
@@ -387,9 +389,9 @@ function StepPanel({ owner, today, compact }: { owner: string; today: string; co
             )}
           </>
         ) : (
-          !error && <p>Loading steps…</p>
+          !error && !readError && <p>Loading steps…</p>
         )}
-        {error && <p role="alert">{error}</p>}
+        {(error || readError) && <p role="alert">{error || readError}</p>}
         <p role="status">{message}</p>
         {compact && (
           <Link className="block text-sm font-semibold text-accent" href="/progress?view=steps#trackers">
