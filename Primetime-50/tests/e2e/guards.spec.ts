@@ -117,18 +117,19 @@ test("mobile personal session records actuals, auto-rest, undo and recovery expo
  await search.fill("barb cur");
  await search.press("ArrowDown");
  await page.keyboard.press("Enter");
- await expect(page.getByRole("heading",{name:"Barbell Curl",exact:true})).toBeVisible();
+ await expect(page.getByRole("list",{name:"Workout order"})).toContainText("Barbell Curl");
  await page.getByLabel(/Automatic rest/).fill("60");
  await click("Start session");
  async function record(){
-   for(const [label,n] of [["Reps","8"],["Load (kg)","12.5"]])await page.getByLabel(label,{exact:true}).last().fill(n);
-   await click("Log set");
+   await page.getByLabel("Barbell Curl set 1 reps").fill("8");
+   await page.getByLabel("Barbell Curl set 1 kg").fill("12.5");
+   await page.getByRole("checkbox",{name:"Barbell Curl set 1"}).click();
  }
  await expect(page.getByLabel("RPE")).toHaveCount(0);
  await page.getByLabel("Barbell Curl · optional note").fill("Grip");
  await record();
- await expect(page.getByRole("timer")).toHaveText(/00:5[0-9]/);
- await click("Pause");await click("Undo last set");await record();
+ await expect(page.getByRole("timer",{name:"Rest remaining"})).toHaveText(/0[01]:(00|5[0-9])/);
+ await click("Skip");await click("Undo last set");await record();
  await click("Finish session");
  await expect(page.getByText("Barbell Curl · Set 1")).toBeVisible();
  await click("Fresh");
@@ -321,18 +322,32 @@ for (const width of [375, 1366]) {
     await click("Move My press up");
     await expect(page.getByRole("list", {name:"Workout order"}).locator("li").first()).toContainText("My press");
     await click("Start session");
-    const log = async (reps: string, kg: string) => {
-      await page.getByLabel("Reps", {exact:true}).last().fill(reps);
-      await page.getByLabel("Load (kg)", {exact:true}).last().fill(kg);
-      await click("Log set");
+    const cards = page.locator("#manual-cards section");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toHaveAccessibleName("My press");
+    await expect(cards.last()).toHaveAccessibleName("My row");
+    await expect(page.getByRole("checkbox")).toHaveCount(6);
+    await expect(page.getByRole("button",{name:"Log set"})).toHaveCount(0);
+    const tick = (label:string) => page.getByRole("checkbox",{name:label,exact:true});
+    const log = async (label:string,reps: string, kg: string) => {
+      await page.getByLabel(label+" reps").fill(reps);
+      await page.getByLabel(label+" kg").fill(kg);
+      await tick(label).click();
+      await expect(tick(label)).toBeChecked();
+      await expect(tick(label)).toHaveClass(/bg-green-500/);
     };
-    await log("8", "12.5");
-    await click("My row · 0/3");
-    await log("10", "0");
+    await tick("My press set 1").click();
+    await expect(tick("My press set 1")).not.toBeChecked();
+    await log("My press set 2","6","14");
+    await log("My row set 1","10","0");
+    await page.getByLabel("My press set 1 reps").fill("8");
     await click("Pause session");
     await click("Resume session");
-    await click("My press · 1/3");
-    await log("6", "15");
+    await expect(tick("My press set 2")).toBeChecked();
+    await expect(page.getByLabel("My press set 1 reps")).toHaveValue("8");
+    await tick("My press set 2").click();
+    await log("My press set 2","6","15");
+    await log("My press set 1","8","12.5");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await click("Finish session");
     await expect(page.getByText("My press · Set 2", {exact:true})).toBeVisible();
