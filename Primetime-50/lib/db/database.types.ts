@@ -26,6 +26,9 @@ type Table<Row, Insert> = { Row: Row; Insert: Insert; Update: Partial<Insert>; R
 export type Database = {
   public: {
     Tables: {
+      step_days: Table<import("@/lib/steps").StepDay & {user_id:string},{user_id:string;day:string;manual?:number|null;tracked?:number;source?:string;received_at?:string}>;
+      step_goals: Table<{user_id:string;goal:number},{user_id:string;goal:number}>;
+      step_links: Table<{user_id:string;provider:string;zone:string;expires_at:string;last_sync:string|null},never>;
       body_metrics: Table<Reading & {user_id:string;lean_mass_kg:number|null;step_count:number|null;sleep_minutes:number|null;recovery_score:number|null},Omit<Reading,"updated_at"> & {user_id:string}>;
       weight_targets: Table<{user_id:string;target_kg:number},{user_id:string;target_kg:number}>;
       paused_sessions: Table<PauseRow, PauseRow>;
@@ -48,6 +51,7 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      link_step_device: {Args:{provider_name:string;zone_name:string;key_hash:string};Returns:undefined};
       finish_training_day: { Args: {plan:string;weekday:string}; Returns:boolean };
       latest_recovery_notes: { Args: Record<string, never>; Returns: RecoveryNote[] };
       reserve_generated_workout: { Args: { owner_id: string; request_id: string }; Returns: Json };

@@ -9,5 +9,5 @@ export default async function SettingsPage() {
   return <AppShell><div className="mx-auto max-w-3xl"><Card>
     <CardHeader><h1 className="text-3xl font-bold">Settings</h1><p className="text-muted-foreground">Profile, goals, equipment, training and health preferences.</p></CardHeader>
     <CardContent>{profile ? <ProfileForm profile={profile} /> : <p>Your profile is incomplete. <Link href="/onboarding" className="font-semibold text-primary">Complete onboarding</Link> to save your preferences.</p>}</CardContent>
-  </Card><section className="panel mt-5"><h2>Change password</h2><PasswordForm mode="change"/></section></div></AppShell>;
+  </Card><section className="panel mt-5 space-y-2"><h2>Activity trackers</h2><Link className="font-semibold text-accent underline" href="/progress?view=steps#trackers">Connect Apple Health or Android Health Connect</Link></section><section className="panel mt-5"><h2>Change password</h2><PasswordForm mode="change"/></section></div></AppShell>;
 }
