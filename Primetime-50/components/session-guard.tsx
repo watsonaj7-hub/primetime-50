@@ -81,6 +81,11 @@ export function SessionGuard() {
       try {
         const {data,error,status}=await client.rpc("pf_session",{action}).abortSignal(AbortSignal.timeout(8000));
         if (request!==generation || disposed || leaving) return;
+        if(error?.code==="PT403") {
+          if (location.pathname!=="/auth/verify") location.replace("/auth/verify");
+          else hide();
+          return;
+        }
         if(status===401 || error?.code==="PT401") return void exit();
         if(error || !data || !Number.isFinite(data.remaining) || !Number.isFinite(data.absolute))throw Error();
         if (data.remaining<=0) return void exit();
