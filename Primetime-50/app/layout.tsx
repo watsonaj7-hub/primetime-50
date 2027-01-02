@@ -1,3 +1,4 @@
+import { SessionGuard } from "@/components/session-guard";
 import type { Metadata } from "next";
 import "./globals.css";
 
@@ -12,7 +13,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head><script dangerouslySetInnerHTML={{__html:
         'try{if(localStorage.getItem("pf-theme")==="light")document.documentElement.classList.add("light")}catch{}'
       }}/></head>
-      <body className="font-sans antialiased">{children}</body>
+      <body className="font-sans antialiased">{children}<SessionGuard/></body>
     </html>
   );
 }

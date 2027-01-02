@@ -66,7 +66,7 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
     setSets(draft.sets);setRest(draft.rest);exerciseNotes.setValues(draft.notes);
     setElapsed(Math.floor(draft.elapsed/1000));setStarted(Date.now()-draft.elapsed);
     setUntil(draft.restLeft ? Date.now()+draft.restLeft : 0);
-  },onCancel);
+  },onCancel,!!started && !finished && !changed);
   useEffect(() => {
     if (!owner) return;
     const { data } = createClient().auth.onAuthStateChange((event, session) => {
