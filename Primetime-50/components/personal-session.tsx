@@ -1,4 +1,5 @@
 "use client";
+import { ManualEntry, ExerciseOrder } from "./manual-workout";
 import { useSessionPause } from "./session-pause";
 import { personalDraft, isBest, lastSet } from "@/lib/session-draft";
 import type { comparison } from "@/lib/session";
@@ -77,14 +78,14 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
     return () => clearInterval(id);
   }, [started, finished, changed,pause.paused]);
   useEffect(() => {
-    if ((!sets.length && !exerciseNotes.dirty) || (finished && status!=="retry" && status!=="saving") || (pause.paused && owner) || changed) return;
+    if ((!added.length && !sets.length && !exerciseNotes.dirty) || (finished && status!=="retry" && status!=="saving") || (pause.paused && owner) || changed) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [sets, exerciseNotes.dirty, finished, changed,pause.paused,owner,status]);
+  }, [added, sets, exerciseNotes.dirty, finished, changed,pause.paused,owner,status]);
   if (changed)
     return (
       <p role="alert">Your account changed. Reload to start a new session.</p>
@@ -95,10 +96,29 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
   const last=lastSet(previous,name,prior.length+1);
   const names=[...added,...sets.map(s=>s.exercise_name)];
   const reserved=sets.length+added.reduce((n,exercise)=>n+Math.max(0,extraSets-sets.filter(s=>s.exercise_name===exercise).length),0);
+  function addExercise(exercise: string) {
+    if (reserved + extraSets > 100 || names.includes(exercise)) return;
+    setAdded([...added, exercise]);
+    setGoals({ ...goals, [exercise]: { ...blank, count: String(extraSets) } });
+    if (started || !name) choose(exercise);
+  }
+  function removeExercise(exercise: string) {
+    if ((exerciseNotes.values[exercise]?.trim() || Object.keys(drafts[exercise] ?? {}).length) &&
+        !confirm("Remove " + exercise + " and its draft entries?")) return;
+    const next = added.filter(item => item !== exercise);
+    setAdded(next);
+    setDrafts({ ...drafts, [exercise]: {} });
+    exerciseNotes.setValues({ ...exerciseNotes.values, [exercise]: "" });
+    setGoals({ ...goals, [exercise]: blank });
+    if (name === exercise) choose(next[0] ?? "");
+  }
+  const nextExercise = added.find(item => item !== name &&
+    sets.filter(set => set.exercise_name === item).length < Number(goals[item]?.count || extraSets));
+  const canLog = prior.length < 20 && (reserved < 100 || (added.includes(name) && prior.length < extraSets));
   const volume = sets.reduce((n, s) => n + (s.reps ?? 0) * (s.weight ?? 0), 0);
   function log(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!started || !name || prior.length >= 20 || sets.length >= 100) return;
+    if (!started || !name || !canLog) return;
     const form = event.currentTarget,
       data = new FormData(form);
     const row = {
@@ -152,7 +172,7 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
     <div className="mx-auto max-w-3xl space-y-4" inert={pause.busy}>
       <section className="rounded-2xl bg-primary p-5 text-primary-foreground">
         <h1 className="text-3xl font-bold">
-          {finished ? "Session summary" : "Personal workout"}
+          {finished ? "Session summary" : started ? "Personal workout" : "Build my own workout"}
         </h1>
         <p className="my-2">
           {owner ? (
@@ -190,28 +210,30 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
       {!finished && (
         <section className="rounded-xl border bg-card p-4">
           <p className="mb-4 text-sm">
-            Record your own rep-based training. Targets are yours and stay on
-            this page. Timed intervals belong in the{" "}
-            <Link className="underline" href="/library">
-              library timer
-            </Link>
-            .
+            {started ? "Add another exercise or select one below to log a set." :
+              "Add exercises by name or pick from the library. Arrange them in order, then start your session. Each exercise starts with a target of 3 sets."}
           </p>
           {!!started && <div className="mb-3">{pause.button(false)}</div>}
-          <SessionControls names={names} count={reserved}
-            onCancel={onCancel} onAdd={move => {
-              setAdded([...added, move.name]);
-              setGoals({ ...goals, [move.name]: { ...(goals[move.name] ?? blank), count: String(extraSets) } });
-              choose(move.name);
-            }} />
-          <div className="my-3 flex flex-wrap gap-2">
+          <ManualEntry names={names} previous={Object.keys(previous ?? {})}
+            full={reserved + extraSets > 100} add={addExercise} />
+          <SessionControls libraryOnly names={names} count={reserved}
+            onCancel={onCancel} onAdd={move => addExercise(move.name)} />
+          {!started && added.length > 0 && <>
+            <ExerciseOrder items={added} reorder={items => { setAdded(items); choose(items[0]); }}
+              remove={removeExercise} />
+            <Button type="button" className="mb-4 w-full" onClick={() => {
+              choose(added[0]);
+              setStarted(Date.now());
+            }}>Start session</Button>
+          </>}
+          {!!started && <div className="my-3 flex flex-wrap gap-2">
             {added.map(exercise => (
               <Button type="button" key={exercise} variant={exercise === name ? "default" : "outline"}
-                className="h-auto max-w-full whitespace-normal" onClick={() => choose(exercise)}>
+                aria-pressed={exercise === name} className="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]" onClick={() => choose(exercise)}>
                 {exercise} · {sets.filter(s => s.exercise_name === exercise).length}/{goals[exercise]?.count || "—"}
               </Button>
             ))}
-          </div>
+          </div>}
               {timer && (
                 <div className="rounded-xl bg-secondary p-3">
                   <TrainingClock
@@ -221,22 +243,26 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
                   />
                 </div>
               )}
-          <label className="font-semibold">
-            Exercise
-            <select
+          <label className="font-semibold" htmlFor="session-exercise">Exercise</label>
+            <select id="session-exercise"
               className={field}
               value={name}
-              onChange={(e) => choose(e.target.value)}
+              onChange={(e) => {
+                const selected = e.target.value;
+                if (selected && !names.includes(selected)) { addExercise(selected); choose(selected); }
+                else choose(selected || added[0] || "");
+              }}
             >
               <option value="">Choose a movement</option>
+              {[...new Set(names)].filter(item => !list.some(m => m.name === item)).map(item =>
+                <option key={item}>{item}</option>)}
               {list.map((m) => (
-                <option key={m.id}>{m.name}</option>
+                <option key={m.id} disabled={!names.includes(m.name) && reserved + extraSets > 100}>{m.name}</option>
               ))}
             </select>
-          </label>
           {name && (
-            <form key={name} onSubmit={log} className="mt-4 space-y-4">
-              {!prior.length && <ExerciseActions name={name} names={[...names,name]}
+            <form key={name} onSubmit={log} className="mt-4 space-y-4 [overflow-wrap:anywhere]">
+              {!!started && !prior.length && <ExerciseActions name={name} names={[...names,name]}
                 count={reserved-(added.includes(name)?extraSets:0)} disabled={false}
                 change={move=>{
                   if(move && (exerciseNotes.values[name]?.trim()||Object.keys(drafts[name]??{}).length) &&
@@ -246,8 +272,9 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
                   setDrafts({...drafts,[name]:{}});
                   exerciseNotes.setValues({...exerciseNotes.values,[name]:""});
                   setGoals({...goals,[name]:blank,...(move?{[move.name]:{...blank,count:String(extraSets)}}:{})});
-                  choose(move?.name??"");
+                  choose(move?.name ?? next[0] ?? "");
                 }} />}
+              <h2 className="text-lg font-bold">{name}</h2>
               {notes === null && <p>Previous notes could not be loaded.</p>}
               <PreviousNote notes={notes} name={name} />
               {owner && !matches && <p>Previous loads could not be checked.</p>}
@@ -322,7 +349,10 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
               </label>
               {exerciseNotes.field(name)}
               <p className="text-sm">One note covers all sets. {owner ? "Select Save notes after finishing" : "Download after finishing"} to keep notes for logged exercises.</p>
-              {prior.length < 20 && sets.length < 100 ? (
+              {!!started && nextExercise && prior.length >= Number(goal.count || extraSets) &&
+                <Button type="button" className="w-full whitespace-normal [overflow-wrap:anywhere]"
+                  onClick={() => choose(nextExercise)}>Next exercise · {nextExercise}</Button>}
+              {!!started && (canLog ? (
                 <>
                   <h2 className="text-xl font-bold">
                     Set {prior.length + 1}
@@ -357,26 +387,13 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
                   <p className="text-sm">
                     Use 0 kg for no external load.
                   </p>
-                  {started ? (
-                    <Button key="log" type="submit" className="w-full">
-                      Log set
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      className="w-full"
-                      key="start"
-                      onClick={event => { event.preventDefault(); setStarted(Date.now()); }}
-                    >
-                      Start session
-                    </Button>
-                  )}
+                  <Button key="log" type="submit" className="w-full">Log set</Button>
                 </>
               ) : (
                 <p>
-                  Set limit reached. Up to 20 per exercise and 100 per session.
+                  Set limit reached. Up to 20 per exercise and 100 per session, including reserved sets.
                 </p>
-              )}
+              ))}
             </form>
           )}
         </section>
@@ -386,7 +403,7 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
           <h2 className="text-xl font-bold">Recorded sets</h2>
           <ol className="divide-y">
             {sets.map((s) => (
-              <li key={s.id} className="py-2">
+              <li key={s.id} className="py-2 [overflow-wrap:anywhere]">
                 <strong>
                   {s.exercise_name} · Set {s.set_number}
                 </strong>

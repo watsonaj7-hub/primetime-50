@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { requirements, type Slot } from "@/lib/weekly-plan";
 import { extraSets, searchExercises } from "@/lib/exercise-search";
 
-export function SessionControls({ replace, names, count, disabled, blockAdd, onAdd, onCancel, checkpointed }: {
+export function SessionControls({ libraryOnly, replace, names, count, disabled, blockAdd, onAdd, onCancel, checkpointed }: {
   replace?: string;
+  libraryOnly?: boolean;
   names: string[];
   count: number;
   disabled?: boolean;
@@ -18,7 +19,7 @@ export function SessionControls({ replace, names, count, disabled, blockAdd, onA
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const title = replace ? "Replace exercise" : "Add exercise";
+  const title = replace ? "Replace exercise" : libraryOnly ? "Add from library" : "Add exercise";
   const full = count + extraSets > 100;
   const results = searchExercises(query);
   return (

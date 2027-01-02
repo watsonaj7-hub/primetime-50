@@ -289,3 +289,41 @@ test("extra exercises stay in the current workout and cancellation requires conf
   await expect(rows).toHaveCount(11);
   await expect(added).toHaveCount(0);
 });
+
+for (const width of [375, 1366]) {
+  test("manual workout from scratch at " + width, async ({ page }) => {
+    await page.setViewportSize({width, height: 812});
+    await page.goto("/session");
+    const click = (name: string) => page.getByRole("button", {name, exact: true}).click();
+    const add = async (name: string) => {
+      await page.getByLabel("Exercise name", {exact:true}).fill(name);
+      await click("Add");
+    };
+    await add("My row");
+    await add(" my  ROW ");
+    await expect(page.getByText(/Already in this workout/)).toBeVisible();
+    await add("My press");
+    await add("Extra lift");
+    await click("Remove Extra lift");
+    await click("Move My press up");
+    await expect(page.getByRole("list", {name:"Workout order"}).locator("li").first()).toContainText("My press");
+    await click("Start session");
+    const log = async (reps: string, kg: string) => {
+      await page.getByLabel("Reps", {exact:true}).last().fill(reps);
+      await page.getByLabel("Load (kg)", {exact:true}).last().fill(kg);
+      await click("Log set");
+    };
+    await log("8", "12.5");
+    await click("My row · 0/3");
+    await log("10", "0");
+    await click("Pause session");
+    await click("Resume session");
+    await click("My press · 1/3");
+    await log("6", "15");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await click("Finish session");
+    await expect(page.getByText("My press · Set 2", {exact:true})).toBeVisible();
+    await expect(page.getByText("My row · Set 1", {exact:true})).toBeVisible();
+    await expect(page.getByText("6 reps · 15 kg", {exact:true})).toBeVisible();
+  });
+}
