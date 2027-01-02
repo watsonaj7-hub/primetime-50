@@ -1,5 +1,7 @@
 "use client";
-import { useRef, useState } from "react";
+import { ExerciseSearch } from "@/components/exercise-search";
+import { searchExercises } from "@/lib/exercise-search";
+import { requirements } from "@/lib/weekly-plan";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { manualExercise, moveExercise } from "@/lib/manual-workout";
 import { Button } from "./ui/button";
@@ -11,31 +13,24 @@ type Props = {
   add: (name: string) => void;
 };
 
+const library = searchExercises("").map(move => ({ name: move.name, detail: requirements(move).join(" + ") }));
+const known = new Set(library.map(item => item.name.toLowerCase()));
+
 export function ManualEntry({ names, previous, full, add }: Props) {
-  const [error, setError] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <form className="mb-4 space-y-2" onSubmit={event => {
-      event.preventDefault();
-      if (full || !input.current) return;
-      const result = manualExercise(input.current.value, names, previous);
-      if (!result.name) return setError(result.error ?? "Check the exercise name.");
-      add(result.name);
-      input.current.value = "";
-      input.current.focus();
-      setError("");
-    }}>
-      <label htmlFor="manual-exercise" className="block font-bold">Exercise name</label>
-      <div className="flex gap-2">
-        <input id="manual-exercise" ref={input} required maxLength={100} disabled={full}
-          placeholder="e.g. Landmine row" autoComplete="off" enterKeyHint="done"
-          onChange={() => setError("")} aria-invalid={!!error}
-          className="min-w-0 flex-1 rounded-lg border bg-background p-3 text-base" />
-        <Button type="submit" disabled={full}>Add</Button>
-      </div>
-      {error && <p role="alert" className="text-sm font-semibold">{error}</p>}
-    </form>
-  );
+  const recent = previous.filter(name => !known.has(name.toLowerCase()))
+    .map(name => ({name, detail:"Your history"}));
+  const items = [...recent, ...library].filter(item => !names.includes(item.name));
+  return <div className="mb-4">
+    <p className="font-bold">Exercise name</p>
+    <ExerciseSearch label="Exercise name" items={items} disabled={full}
+      onChoose={item => add(item.name)}
+      onCreate={value => {
+        const result = manualExercise(value, names, previous);
+        if (!result.name) return result.error;
+        add(result.name);
+      }}/>
+    <p className="text-sm text-muted-foreground">Choose a match or use Add for a custom name.</p>
+  </div>;
 }
 
 export function ExerciseOrder({ items, reorder, remove }: {

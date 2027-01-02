@@ -1,4 +1,5 @@
 "use client";
+import { ExerciseSearch } from "@/components/exercise-search";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -174,9 +175,11 @@ export function Performance({owner}:{owner:string}){
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       {selected&&<section className="panel">
         <h2><TrendingUp/>Exercise progression</h2>
-        <select aria-label="Choose exercise" className="min-h-12 w-full min-w-0 rounded-xl border bg-background px-3 font-semibold" value={choice} onChange={e=>select(+e.target.value)}>
-          {data.exercises.map((e,i)=><option key={i} value={i}>{e.name}{e.version?" · Reviewed "+e.version.slice(0,8):""}</option>)}
-        </select>
+        <ExerciseSearch label="Choose exercise"
+          current={selected.name + (selected.version ? " · Reviewed " + selected.version.slice(0,8) : "")}
+          items={data.exercises.map((e,i) => ({name:e.name, index:i,
+            detail:e.version ? "Reviewed " + e.version.slice(0,8) : "Personal"}))}
+          onChoose={item => select(item.index)}/>
         <div className="flex flex-wrap gap-1">{ranges.map(r=><button type="button" key={r} aria-pressed={r===range}
           className="min-h-11 rounded-full bg-muted px-3 text-sm font-bold aria-pressed:bg-primary aria-pressed:text-primary-foreground"
           onClick={()=>filter(r)}>{r}</button>)}</div>

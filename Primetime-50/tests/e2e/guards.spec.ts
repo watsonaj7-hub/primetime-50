@@ -86,8 +86,9 @@ test("mobile builder creates a mixed draft, swaps, downloads and clears stale ch
  await page.getByRole("combobox",{name:"Days per week"}).selectOption("2");
  await button("Build my week").click();
  await expect(page.getByText(/58 min per week/)).toBeVisible();
- const first=page.getByRole("combobox",{name:"Monday movement 1"});
- await first.selectOption("Hammer_Curls");
+ const first=page.getByRole("searchbox",{name:"Monday movement 1",exact:true});
+ await first.fill("curl hamm");
+ await page.getByRole("button",{name:/^Hammer Curls /}).click();
  const file=page.waitForEvent("download");
  await button("Download draft").click();
  const draft=await file;
@@ -112,7 +113,11 @@ test("mobile personal session records actuals, auto-rest, undo and recovery expo
  await page.setViewportSize({width:375,height:812});
  await page.goto("/session");
  const click=(name:string)=>page.getByRole("button",{name,exact:true}).click();
- await page.getByRole("combobox",{name:"Exercise"}).selectOption({label:"Barbell Curl"});
+ const search=page.getByRole("searchbox",{name:"Exercise name"});
+ await search.fill("barb cur");
+ await search.press("ArrowDown");
+ await page.keyboard.press("Enter");
+ await expect(page.getByRole("heading",{name:"Barbell Curl",exact:true})).toBeVisible();
  await page.getByLabel(/Automatic rest/).fill("60");
  await click("Start session");
  async function record(){
@@ -190,12 +195,19 @@ test("mobile builder respects custom days, focus and movement exclusions",async(
   await expect(page.locator("form [role=alert]")).toContainText("3 different training days");
   await button("Sunday").click();
   await page.getByText("Movement preferences",{exact:false}).click();
+  await page.getByLabel("Search exercises to exclude").fill("pushu");
   await page.getByLabel("Pushups",{exact:true}).check();
   await button("Build my week").click();
-  await expect(page.getByLabel("Sunday movement 1")).toBeVisible();
-  await expect(page.getByLabel("Monday movement 1")).toHaveCount(0);
+  await expect(page.getByLabel("Sunday movement 1",{exact:true})).toBeVisible();
+  await expect(page.getByLabel("Monday movement 1",{exact:true})).toHaveCount(0);
   await button("Remix").click();
-  await expect(page.locator('select[aria-label*="movement"] option[value="Pushups"]')).toHaveCount(0);
+  const swap = page.getByLabel("Sunday movement 1",{exact:true});
+  await swap.fill("pushups");
+  await expect(page.getByText("No matching exercises. Try another name.")).toBeVisible();
+  await swap.fill("barbell");
+  await expect(page.getByText("No matching exercises. Try another name.")).toBeVisible();
+  await swap.press("Escape");
+  await expect(swap).toHaveValue("");
   await expect(page.getByText("Strength · 45 min")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
@@ -206,8 +218,9 @@ test("planned mobile workout keeps swapped movements, logs actuals and returns t
  const click=(name:string)=>page.getByRole("button",{name,exact:true}).click();
  await click("Dumbbells");
  await click("Build my week");
- const first=page.getByRole("combobox",{name:"Monday movement 1"});
- await first.selectOption("Hammer_Curls");
+ const first=page.getByRole("searchbox",{name:"Monday movement 1",exact:true});
+ await first.fill("curl hamm");
+ await page.getByRole("button",{name:/^Hammer Curls /}).click();
  const start=page.locator("#start-0");
  await start.click();
  await expect(page.getByRole("heading",{name:"Monday workout"})).toBeVisible();
@@ -255,7 +268,7 @@ test("planned mobile workout keeps swapped movements, logs actuals and returns t
  expect(text).toContain("Round 1 complete");
  page.once("dialog",d=>d.accept());
  await click("Back to my week");
- await expect(first).toHaveValue("Hammer_Curls");
+ await expect(page.getByRole("group",{name:"Monday movement 1 search",exact:true}).getByText("Hammer Curls",{exact:true})).toBeVisible();
 });
 
 test("extra exercises stay in the current workout and cancellation requires confirmation", async ({ page }) => {

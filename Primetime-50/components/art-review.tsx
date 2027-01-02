@@ -1,4 +1,5 @@
 "use client";
+import { ExerciseSearch } from "@/components/exercise-search";
 import { useState } from "react";
 import Image from "next/image";
 const source =
@@ -154,24 +155,13 @@ export function ArtReview() {
           Open Exercise Illustrations · CC0
         </a>
       </p>
-      <label className="block">
-        Movement
-        <select
-          className="block w-full rounded-lg border p-3"
-          value={index}
-          onChange={(e) => {
-            setIndex(Number(e.target.value));
-            setFrame(0);
-            setFailed(false);
-          }}
-        >
-          {entries.map((m, i) => (
-            <option key={m.name} value={i}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ExerciseSearch label="Movement" current={item.name}
+        items={entries.map((entry,i) => ({name:entry.name, index:i}))}
+        onChoose={entry => {
+          setIndex(entry.index);
+          setFrame(0);
+          setFailed(false);
+        }}/>
       <div className="flex flex-wrap gap-2">
         {item.frames.map(([title], i) => (
           <button

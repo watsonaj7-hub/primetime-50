@@ -11,11 +11,9 @@ import { Button } from "@/components/ui/button";
 import { TrainingClock } from "@/components/training-clock";
 import { Recovery, PreviousNote, usePreviousNotes, useExerciseNotes } from "@/components/recovery";
 import { storeSession } from "@/app/session/actions";
-import moves from "@/lib/movements.json";
 import { createClient } from "@/lib/supabase/browser";
 import { type Entry, type Session } from "@/lib/session";
 
-const list = moves.slice().sort((a, b) => a.name.localeCompare(b.name));
 const field =
   "mt-1 block w-full min-w-0 rounded-lg border bg-background p-3 text-base";
 const blank = { count: "", targetReps: "", targetKg: "" };
@@ -216,7 +214,7 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
           {!!started && <div className="mb-3">{pause.button(false)}</div>}
           <ManualEntry names={names} previous={Object.keys(previous ?? {})}
             full={reserved + extraSets > 100} add={addExercise} />
-          <SessionControls libraryOnly names={names} count={reserved}
+          <SessionControls cancelOnly names={names} count={reserved}
             onCancel={onCancel} onAdd={move => addExercise(move.name)} />
           {!started && added.length > 0 && <>
             <ExerciseOrder items={added} reorder={items => { setAdded(items); choose(items[0]); }}
@@ -243,23 +241,6 @@ function PersonalWorkout({ owner, history, previous, onCancel }: Parameters<type
                   />
                 </div>
               )}
-          <label className="font-semibold" htmlFor="session-exercise">Exercise</label>
-            <select id="session-exercise"
-              className={field}
-              value={name}
-              onChange={(e) => {
-                const selected = e.target.value;
-                if (selected && !names.includes(selected)) { addExercise(selected); choose(selected); }
-                else choose(selected || added[0] || "");
-              }}
-            >
-              <option value="">Choose a movement</option>
-              {[...new Set(names)].filter(item => !list.some(m => m.name === item)).map(item =>
-                <option key={item}>{item}</option>)}
-              {list.map((m) => (
-                <option key={m.id} disabled={!names.includes(m.name) && reserved + extraSets > 100}>{m.name}</option>
-              ))}
-            </select>
           {name && (
             <form key={name} onSubmit={log} className="mt-4 space-y-4 [overflow-wrap:anywhere]">
               {!!started && !prior.length && <ExerciseActions name={name} names={[...names,name]}
