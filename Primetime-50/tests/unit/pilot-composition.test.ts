@@ -13,6 +13,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({
     return q;
   },
   rpc: async (name: string, { payload }: { payload: { id: string; expected_revision: number; sets?: ReturnType<typeof testRecord>["exercise_set_logs"] } }) => {
+    if (name === "pf_session") return {data:{remaining:900000,absolute:43200000},error:null};
     db.calls.push(name);
     if (db.fail) { db.fail = false; return { error: { code: "XX000", message: "private storage diagnostics" } }; }
     const row = db.row as ReturnType<typeof testRecord> & { user_id: string };
