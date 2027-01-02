@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+const attempt=vi.hoisted(()=>vi.fn());
+vi.mock("@/lib/auth/login-limit",()=>({loginAttempt:attempt,cooldown:"Too many sign-in attempts."}));
 const auth = vi.hoisted(() => ({
   signUp: vi.fn(), signInWithPassword: vi.fn(), signInWithOtp: vi.fn(),
   signOut: vi.fn(), exchangeCodeForSession: vi.fn(), verifyOtp: vi.fn()
@@ -19,6 +21,7 @@ function form(change: Record<string, string> = {}) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  attempt.mockResolvedValue(true);
   profile.mockResolvedValue({data: {onboarding_completed_at: "complete"}, error: null});
   vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://localhost:3000");
 });
@@ -109,4 +112,21 @@ it("does not restart setup on temporary profile errors", async () => {
   auth.signInWithPassword.mockResolvedValue(signedIn);
   profile.mockResolvedValue({error: {}});
   await expect(login(initialState, form())).rejects.toThrow(/^redirect:\/$/);
+});
+
+it("checks the shared login budget before submitting a password",async()=>{
+  attempt.mockResolvedValue(false);
+  expect((await login(initialState,form())).message).toContain("Too many");
+  expect(auth.signInWithPassword).not.toHaveBeenCalled();
+});
+it("requires verification for an enrolled account before allowing a destination",async()=>{
+  profile.mockResolvedValue({error:{code:"PT403"}});
+  auth.signInWithPassword.mockResolvedValue(signedIn);
+  await expect(login(initialState,form())).rejects.toThrow("redirect:/auth/verify?next=%2Fsettings");
+});
+it("rejects predictable registration passwords before creating an account",async()=>{
+  for(const password of ["password123456789","123456789012345","member@example.test","aaaaaaaaaaaaaaaa"]){
+    expect((await register(initialState,form({password,confirmation:password}))).status).toBe("error");
+  }
+  expect(auth.signUp).not.toHaveBeenCalled();
 });

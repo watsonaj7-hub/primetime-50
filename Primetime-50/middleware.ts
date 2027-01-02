@@ -61,6 +61,14 @@ export async function middleware(request: NextRequest) {
     if (user && !request.nextUrl.pathname.startsWith("/auth/") &&
         !["/login","/register","/forgot-password","/reset-password"].includes(request.nextUrl.pathname)) {
       const status = await supabase.rpc("pf_session", {action:"check"});
+      if (status.error?.code === "PT403") {
+        const target = new URL("/auth/verify",request.url);
+        target.searchParams.set("next",safeNext(request.nextUrl.pathname+request.nextUrl.search,"/"));
+        const result=NextResponse.redirect(target,303);
+        response.cookies.getAll().forEach(cookie=>result.cookies.set(cookie));
+        result.headers.set("Cache-Control","private, no-store");
+        return result;
+      }
       if (status.status === 401 || status.error?.code === "PT401") {
         await supabase.auth.signOut({scope:"local"}).catch(()=>{});
         const redirect = NextResponse.redirect(new URL("/login?expired=1",request.url),303);

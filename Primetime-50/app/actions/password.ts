@@ -1,4 +1,7 @@
 "use server";
+import { passwordIssue } from "@/lib/auth/password-policy";
+import { authenticators } from "@/lib/auth/factors";
+import { loginAttempt, cooldown } from "@/lib/auth/login-limit";
 import { redirect } from "next/navigation";
 import { createClient as temporaryClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -28,9 +31,11 @@ export async function requestReset(_:MutationState, form:FormData):Promise<Mutat
 
 export async function setPassword(mode:"reset"|"change", _:MutationState, form:FormData):Promise<MutationState> {
   const password = form.get("password");
-  if (typeof password !== "string" || password.length < 12 || password.length > 128)
-    return failure("Use between 12 and 128 characters.");
+  if (typeof password !== "string" || password.length < 15 || password.length > 128)
+    return failure("Use between 15 and 128 characters.");
   if (password !== form.get("confirmation")) return failure("The new passwords don’t match.");
+  const issue=passwordIssue(password);
+  if(issue)return failure(issue);
   try {
     const app = await createClient();
     let auth;
@@ -40,17 +45,31 @@ export async function setPassword(mode:"reset"|"change", _:MutationState, form:F
       const {data:{user},error} = await app.auth.getUser();
       const config = supabaseConfig();
       if (error || !user?.email || !config) return failure("Please sign in again.");
-      auth = temporaryClient(config.url,config.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}).auth;
-      const verified = await auth.signInWithPassword({email:user.email,password:current});
+      if(passwordIssue(password,user.email))return failure("Choose a password without your email address.");
+      const check=await app.rpc("pf_session",{action:"check"});
+      if(check.error || !check.data)return failure("Please sign in again.");
+      if(!await loginAttempt(user.email))return failure(cooldown);
+      const temporary = temporaryClient(config.url,config.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}).auth;
+      const verified = await temporary.signInWithPassword({email:user.email,password:current});
       if (verified.error || verified.data.user?.id !== user.id) return failure("Couldn’t verify your current password. Check it and try again.");
+      await temporary.signOut({scope:"local"}).catch(()=>{});
+      await loginAttempt(user.email,true).catch(()=>{});
+      auth=app.auth;
     } else if (mode === "reset") {
       auth = (await recoveryClient()).auth;
       const {data,error} = await auth.getUser();
       if (error || !data.user) return failure(expired);
+      if(passwordIssue(password,data.user.email))return failure("Choose a password without your email address.");
+      const factor=authenticators(data.user)[0];
+      if(factor){
+        const code=String(form.get("code")??"");
+        if(!/^\d{6}$/.test(code) || (await auth.mfa.challengeAndVerify({factorId:factor.id,code})).error)
+          return failure("Check your authenticator code and try again.");
+      }
     } else return failure(expired);
     const {error} = await auth.updateUser({password,...(mode==="change"?{current_password:String(form.get("current"))}:{})});
     if (error) {
-      if (mode==="change") await auth.signOut({scope:"local"}).catch(()=>{});
+
       if (error.code==="same_password") return failure("Choose a different password from your current one.");
       if (error.code==="weak_password") return failure("Choose a stronger password with a mix of letters, numbers and symbols.");
       return failure("Password update failed. Please try again or request a new reset link.");

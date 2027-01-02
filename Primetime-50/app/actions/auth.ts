@@ -1,4 +1,6 @@
 "use server";
+import { passwordIssue } from "@/lib/auth/password-policy";
+import { loginAttempt, cooldown } from "@/lib/auth/login-limit";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -32,8 +34,11 @@ export async function login(_state: MutationState, form: FormData): Promise<Muta
       return { status: "success", message: "If an account exists for this email, a sign-in link has been sent." };
     }
     const password = z.string().min(1, "Enter your password.").max(128).parse(form.get("password"));
+    if (!await loginAttempt(email)) return {status:"error",message:cooldown};
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error?.status===429) return {status:"error",message:"Too many requests. Please wait before trying again."};
     if (error || !data?.user) return { status: "error", message: "Sign-in failed. Check your email, password and email confirmation, then try again." };
+    await loginAttempt(email,true).catch(()=>{});
     destination = await signInLanding(supabase, data.user.id, next);
   } catch (error) { return failure(error); }
   redirect(destination!);
@@ -41,9 +46,12 @@ export async function login(_state: MutationState, form: FormData): Promise<Muta
 export async function register(_state: MutationState, form: FormData): Promise<MutationState> {
   let authenticated = false;
   try {
-    const values = z.object({ email: emailSchema, password: z.string().min(12, "Use at least 12 characters.").max(128), confirmation: z.string() }).refine(v => v.password === v.confirmation, { path: ["confirmation"], message: "Passwords do not match." }).parse(Object.fromEntries(["email", "password", "confirmation"].map(key => [key, form.get(key)])));
+    const values = z.object({ email: emailSchema, password: z.string().min(15, "Use at least 15 characters.").max(128), confirmation: z.string() }).refine(v => v.password === v.confirmation, { path: ["confirmation"], message: "Passwords do not match." }).parse(Object.fromEntries(["email", "password", "confirmation"].map(key => [key, form.get(key)])));
     const supabase = await createClient();
+    const issue=passwordIssue(values.password,values.email);
+    if(issue)return {status:"error",message:issue};
     const { data, error } = await supabase.auth.signUp({ email: values.email, password: values.password, options: { emailRedirectTo: `${appUrl()}/auth/callback?next=/onboarding` } });
+    if(error?.code==="weak_password")return {status:"error",message:"Choose a stronger password you haven’t used elsewhere."};
     if (error) return { status: "error", message: "Registration could not be completed. Please try again or sign in if you already have an account." };
     authenticated = !!data.session;
   } catch (error) { return failure(error); }

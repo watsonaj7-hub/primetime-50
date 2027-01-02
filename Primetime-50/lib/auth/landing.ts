@@ -12,6 +12,7 @@ export async function signInLanding(
     const { data, error } = await client.from("profiles")
       .select("onboarding_completed_at").eq("user_id", userId).maybeSingle();
     // Home handles a temporary profile outage without restarting setup.
+    if (error?.code==="PT403") return "/auth/verify?next="+encodeURIComponent(safeNext(requested,"/"));
     if (error) return "/";
     if (!data?.onboarding_completed_at) return "/onboarding";
     const next = safeNext(requested, "/");
