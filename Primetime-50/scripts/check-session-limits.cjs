@@ -39,7 +39,8 @@ stage="browser"
 b=await chromium.launch({executablePath:tmp+"/chrome",args:["--no-sandbox","--disable-gpu","--disable-dev-shm-usage"],env:{PATH:env.PATH,HOME:tmp,LD_LIBRARY_PATH:tmp+"/lib",LANG:"en_US.UTF-8"}})
 server=cp.spawn(process.execPath,["node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","-p","3199"],{stdio:"ignore",env:{...env,NEXT_PUBLIC_APP_URL:api}})
 for(let i=0;i<35;i++){if(await fetch(api+"/login").then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,500))}
-const p=await b.newPage({viewport:{width:375,height:812},baseURL:api,timezoneId:"Australia/Melbourne"})
+const context=await b.newContext({viewport:{width:375,height:812},baseURL:api,timezoneId:"Australia/Melbourne"})
+const p=await context.newPage()
 p.setDefaultTimeout(13000)
 const click=name=>p.getByRole("button",{name,exact:true}).click()
 const login=async next=>{
@@ -125,8 +126,11 @@ try {
  await click("Stay signed in")
  await p.getByRole("button",{name:"Resume session"}).click()
  await expect(tick("My press set 2")).toBeChecked()
+ console.log("PF_STAY_RESUME_OK")
+ stage="tab"
  const second=await p.context().newPage()
  await second.goto(api+"/",{waitUntil:"networkidle"})
+ stage="second-warning"
  await age(ids[0],1690,true)
  await wake()
  await p.getByText("Workout paused. Resume it after signing in.").waitFor()
