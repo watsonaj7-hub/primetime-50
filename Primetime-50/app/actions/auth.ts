@@ -62,6 +62,7 @@ export async function logout(_state: MutationState): Promise<MutationState> {
   void _state;
   try {
     const supabase = await createClient();
+    try { await supabase.rpc("pf_devices",{intent:"leave"}); } catch { /* Never prevent local sign-out. */ }
     const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) return { status: "error", message: "Sign-out failed. Please try again." };
   } catch (error) { return failure(error); }

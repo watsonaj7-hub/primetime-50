@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
 import { supabaseConfig } from "@/lib/config/public";
+import Link from "next/link";
+import {deviceTime, type DeviceNotice} from "@/lib/auth/device-types";
 import { Button } from "./ui/button";
 
 const warning = 120_000;
@@ -11,6 +13,8 @@ type Action = "check" | "activity" | "workout";
 
 export function SessionGuard() {
   const path = usePathname();
+  const [notice,setNotice]=useState<DeviceNotice|null>(null);
+  const dismiss=useRef((_id:string)=>{});
   const dialog = useRef<HTMLDialogElement>(null);
   const [seconds, setSeconds] = useState<number|null>(null);
   const [hard, setHard] = useState(false);
@@ -27,6 +31,26 @@ export function SessionGuard() {
     let active = false, leaving = false, disposed = false, warned = false;
     let end = 0, absolute = 0, lastSent = 0, lastInput = 0, generation = 0;
     let lastCheck = 0;
+    let checkingDevices=false, lastPoll=0, seq=0;
+    async function devices(target?:string){
+      if(!active||leaving||disposed||document.hidden)return;
+      if(!target && checkingDevices)return;
+      const id=++seq;
+      checkingDevices=true;
+      lastPoll=Date.now();
+      try {
+        const result=await client.rpc("pf_devices",{intent:target?"dismiss":"poll",target})
+          .abortSignal(AbortSignal.timeout(8000));
+        if(disposed||leaving||id!==seq)return;
+        if(result.status===401 || result.error?.code==="PT401")return void exit();
+        if(!result.error)setNotice(result.data?.notice??null);
+      }catch{ /* Retry on the next foreground poll without extending access. */ }
+      finally{if(id===seq)checkingDevices=false;}
+    }
+    dismiss.current=id=>void devices(id);
+    const refreshDevices=()=>void devices();
+    window.addEventListener("pf-device-update",refreshDevices);
+    const deviceTimer=setInterval(()=>{if(Date.now()-lastPoll>=29000)void devices();},30000);
     function cover() {
       setLocked(true);
       if (!dialog.current?.open) dialog.current?.showModal();
@@ -48,7 +72,7 @@ export function SessionGuard() {
       if (broadcast) channel?.postMessage("logout");
       if (broadcast) {
         const endSession = async()=>{
-          if (!expired) await client.rpc("pf_session",{action:"logout"});
+          if (!expired) await client.rpc("pf_devices",{intent:"leave"});
           await client.auth.signOut({scope:"local"});
         };
         await Promise.race([endSession().catch(()=>{}),new Promise(r=>setTimeout(r,2200))]);
@@ -89,6 +113,7 @@ export function SessionGuard() {
         if(status===401 || error?.code==="PT401") return void exit();
         if(error || !data || !Number.isFinite(data.remaining) || !Number.isFinite(data.absolute))throw Error();
         if (data.remaining<=0) return void exit();
+        if (!lastPoll || Date.now()-lastPoll>=29000)void devices();
         end=now+data.remaining; absolute=now+data.absolute;
         if(action!=="check")channel?.postMessage("check");
         if (end-Date.now()>warning) {
@@ -154,6 +179,8 @@ export function SessionGuard() {
     verify.current=()=>void check();
     const timer=setInterval(tick,500);
     return ()=>{
+      window.removeEventListener("pf-device-update",refreshDevices);
+      clearInterval(deviceTimer);
       disposed=true;channel?.close();clearInterval(timer);sub.data.subscription.unsubscribe();
       for(const event of events)window.removeEventListener(event,interact,true);
       window.removeEventListener("pf-workout-mode",mode);
@@ -163,7 +190,17 @@ export function SessionGuard() {
     };
   },[]);
   useEffect(()=>{verify.current();},[path]);
-  return <dialog ref={dialog} aria-labelledby="security-title" onCancel={e=>e.preventDefault()}
+  return <>
+    {notice && !locked && seconds===null && <aside role="status" aria-label="New sign-in"
+      className="fixed inset-x-3 bottom-5 z-50 mx-auto max-w-md space-y-2 rounded-2xl border border-primary bg-card p-4 text-card-foreground shadow-xl">
+      <p className="font-bold">Another sign-in to your account</p>
+      <p className="text-sm">{notice.device} · {deviceTime(notice.at)}</p>
+      <div className="flex flex-wrap items-center gap-4">
+        <Link className="font-bold underline" href="/settings#devices">Review sessions</Link>
+        <Button type="button" variant="ghost" onClick={()=>dismiss.current(notice.id)}>Dismiss</Button>
+      </div>
+    </aside>}
+    <dialog ref={dialog} aria-labelledby="security-title" onCancel={e=>e.preventDefault()}
     className="m-auto w-[92vw] max-w-md space-y-4 rounded-2xl bg-card p-6 text-card-foreground backdrop:bg-black">
     <h2 id="security-title" className="text-2xl font-bold">{locked?"Session locked":hard?"Sign in again soon":"Are you still there?"}</h2>
     {!locked && seconds!==null && <p>{hard?"The 12-hour session limit is approaching.":"We haven’t seen any activity."} Sign-out in <strong>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</strong>.</p>}
@@ -173,5 +210,5 @@ export function SessionGuard() {
       {(!hard||locked) && <Button onClick={()=>controls.current.stay()}>{locked?"Check session":"Stay signed in"}</Button>}
       <Button variant="outline" onClick={()=>controls.current.exit()}>Sign out</Button>
     </div>
-  </dialog>;
+  </dialog></>;
 }
