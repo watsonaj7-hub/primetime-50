@@ -51,6 +51,7 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      pf_devices: {Args:{intent:import("@/lib/auth/device-types").DeviceIntent;target?:string};Returns:import("@/lib/auth/device-types").DeviceOverview};
       pf_session: {Args:{action:"check"|"activity"|"workout"|"logout"}; Returns:{remaining:number;absolute:number}|null};
       link_step_device: {Args:{provider_name:string;zone_name:string;key_hash:string};Returns:undefined};
       finish_training_day: { Args: {plan:string;weekday:string}; Returns:boolean };
