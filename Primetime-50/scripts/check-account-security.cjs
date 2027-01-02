@@ -114,13 +114,26 @@ console.log("PF_FIRST_FACTOR_DENIED")
 stage="challenge"
 const second=await b.newPage({viewport:{width:1366,height:900},baseURL:api})
 second.setDefaultTimeout(15000)
+let seen=0
+second.on("framenavigated",f=>{
+ if(f!==second.mainFrame()||seen++>12)return
+ const u=new URL(f.url())
+ console.log("PF_NAV",["/login","/auth/verify","/progress","/settings","/"].includes(u.pathname)?u.pathname:"other",u.origin===api,u.searchParams.has("expired"))
+})
+second.on("response",r=>{
+ const uri=new URL(r.url())
+ if(uri.origin===api&&["/progress","/login","/auth/verify","/api/profile"].includes(uri.pathname)&&seen<12)console.log("PF_RESPONSE",uri.pathname,r.status())
+})
 await second.goto("/login?next=/settings",{waitUntil:"networkidle"})
 await second.getByLabel("Email address").fill(email)
 await second.getByLabel("Password",{exact:true}).fill(password)
 await second.getByRole("button",{name:"Sign in",exact:true}).click()
+stage="after-signin"
 await second.waitForURL(/\/auth\/verify/)
+stage="progress-redirect"
 await second.goto("/progress",{waitUntil:"networkidle"})
 await second.waitForURL(/\/auth\/verify/)
+stage="api-denial"
 assert.equal((await second.request.get(api+"/api/profile")).status(),403)
 console.log("PF_MFA_ROUTE_GUARD_OK")
 stage="verify"
