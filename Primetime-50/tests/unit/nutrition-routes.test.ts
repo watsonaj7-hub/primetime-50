@@ -1,6 +1,6 @@
 import { beforeEach,afterEach,expect,it,vi } from "vitest";
 const s=vi.hoisted(()=>({getUser:vi.fn(),rpc:vi.fn()}));
-vi.mock("@/lib/supabase/server",()=>({createClient:async()=>({auth:{getUser:s.getUser},rpc:s.rpc})}));
+vi.mock("@/lib/supabase/server",()=>({createClient:async()=>({auth:{getUser:s.getUser},rpc:(name:string,...args:unknown[])=>name==="pf_session"?Promise.resolve({data:{remaining:900000,absolute:43200000},error:null}):s.rpc(name,...args)})}));
 import {GET,POST} from "@/app/api/nutrition/route";
 const id="11111111-1111-4111-8111-111111111111", origin="http://localhost";
 const entry={id,kind:"water",logged_on:"2026-10-23",timezone:"UTC",water_ml:250,protein_tenths:null,description:null,revision:0};

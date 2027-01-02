@@ -5,6 +5,7 @@ import { historyRecord, personalRecord } from "./history-fixture";
 const db=vi.hoisted(()=>({owner:"A" as string|null, rows:[] as Record<string,unknown>[], reads:[] as unknown[][]}));
 vi.mock("@/lib/supabase/server",()=>({createClient:async()=>({
  auth:{getUser:async()=>({data:{user:db.owner?{id:db.owner,user_metadata:{user_id:"B"}}:null},error:null})},
+ rpc:async(name:string)=>{expect(name).toBe("pf_session");return {data:{remaining:900000,absolute:43200000},error:null};},
  from:(table:string)=>{
   const filters:[string,unknown][]=[];const q={
    select:()=>q,eq:(key:string,value:unknown)=>{filters.push([key,value]);return q;},in:()=>q,order:()=>q,
